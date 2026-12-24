@@ -1,0 +1,46 @@
+
+=== res_v2_quick_Automobile_data.csv ===
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  answer key: all 36 rows correct (target / task / leakage)
+  [warn] report-LLM problems: 4 (network/timeout 0, rejected narrative 3, other 1) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 8, 'deterministic': 9, 'random': 8}  underfit flagged: {}
+
+=== res_v2_quick_abalone.csv ===
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  answer key: all 36 rows correct (target / task / leakage)
+  [warn] report-LLM problems: 7 (network/timeout 0, rejected narrative 2, other 5) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 3, 'deterministic': 9, 'random': 4}  underfit flagged: {}
+
+=== res_v2_quick_bank_marketing.backup_1791469974.csv ===
+  [BLOCK] 2 failed cell(s): random/baseline; random/simplicity
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  [BLOCK] answer-key mismatches: {'target_ok': 1, 'task_ok': 1, 'leak_ok': 1}
+  [warn] report-LLM problems: 6 (network/timeout 0, rejected narrative 5, other 1) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 4, 'random': 3}  underfit flagged: {'random': 1}
+
+=== res_v2_quick_bank_marketing.backup_1791471882.csv ===
+  [BLOCK] 2 failed cell(s): random/baseline; random/simplicity
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  [BLOCK] answer-key mismatches: {'target_ok': 1, 'task_ok': 1, 'leak_ok': 1}
+  [warn] report-LLM problems: 6 (network/timeout 0, rejected narrative 5, other 1) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 4, 'random': 3}  underfit flagged: {'random': 1}
+
+=== res_v2_quick_bank_marketing.csv ===
+  [BLOCK] 2 failed cell(s): random/baseline; random/simplicity
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  [BLOCK] answer-key mismatches: {'target_ok': 1, 'task_ok': 1, 'leak_ok': 1}
+  [warn] report-LLM problems: 6 (network/timeout 0, rejected narrative 5, other 1) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 4, 'random': 3}  underfit flagged: {'random': 1}
+
+=== res_v2_quick_breast_cancer_wdbc.csv ===
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  answer key: all 36 rows correct (target / task / leakage)
+  [warn] report-LLM problems: 4 (network/timeout 0, rejected narrative 1, other 3) - polish pass only; metrics unaffected; report this rate in the paper
+
+=== res_v2_quick_california_housing.csv ===
+  rows: 36  by mode: {'llm': 12, 'deterministic': 12, 'random': 12}  cloned: 0
+  answer key: all 36 rows correct (target / task / leakage)
+  [warn] report-LLM problems: 5 (network/timeout 0, rejected narrative 4, other 1) - polish pass only; metrics unaffected; report this rate in the paper
+  [warn] overfit flagged: {'llm': 9, 'deterministic': 9, 'random': 3}  underfit flagged: {}
+
+SUMMARY: fixable-by-rerun=6  blocking-other=9  -> NOT CLEAN

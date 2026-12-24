@@ -1,0 +1,265 @@
+﻿
+> analyze_control_experiment.py:266:CRITERIA_VERSION = "2026-10-09-draft"
+  analyze_control_experiment.py:267:# FREEZE SWITCH. Leave "" while the criteria are a draft (the pilot). After the pilot: edit 
+FROZEN_CRITERIA, run this
+  analyze_control_experiment.py:268:# analyzer once, paste the 12+ character "Criteria hash" it prints here, and commit. From then on any 
+edit to
+  analyze_control_experiment.py:269:# FROZEN_CRITERIA / CRITERIA_TOLERANCE / CONSTRAINT_GOALS is reported as "EDITED AFTER FREEZE" (section 
+0b and 7b).
+  analyze_control_experiment.py:270:CRITERIA_FROZEN_HASH = "4d118ee5f70fba8888808ad7df2a34421642e9de2bf73cfff39d4b6ee94dc0e5"
+  analyze_control_experiment.py:271:CRITERIA_TOLERANCE = 0.02    # slack for "up"/"down" violations on metric fields: a recall drop smaller 
+than 2pp (about 1-4 test rows) is noise, not a violation. cv_folds and the interpretability rank move in steps of 1, so this only affects 
+recall.
+  analyze_control_experiment.py:272:FROZEN_CRITERIA: dict[str, list[tuple[str, str, Optional[str]]]] = {
+  analyze_control_experiment.py:273:    "simplicity": [
+  analyze_control_experiment.py:274:        ("polynomial_features_enabled", "bool_false", "is_true"),
+  analyze_control_experiment.py:275:        ("feature_interactions", "bool_false", "is_true"),
+  analyze_control_experiment.py:276:        ("recommended_model_interpretability_rank", "numeric_down", "up"),   # complexity must not go up
+  analyze_control_experiment.py:277:    ],
+  analyze_control_experiment.py:278:    "accuracy": [
+  analyze_control_experiment.py:279:        ("hyperparameter_tuning", "bool_true", "is_false"),
+  analyze_control_experiment.py:280:        ("cv_folds", "numeric_up", "down"),                                    # must not be lower than 
+baseline
+  analyze_control_experiment.py:281:    ],
+  analyze_control_experiment.py:282:    "recall": [                                                                # classification only
+  analyze_control_experiment.py:283:        ("imbalance_handling", "nonnone", None),
+  analyze_control_experiment.py:284:        ("recall", "numeric_up", "down"),                                      # must not drop below 
+baseline
+  analyze_control_experiment.py:285:    ],
+  analyze_control_experiment.py:286:}
+  analyze_control_experiment.py:287:# (primary, secondary) per constraint-conflict condition. Must equal CONSTRAINT_CONFLICT_CONDITIONS in
+  analyze_control_experiment.py:288:# control_experiment.py (test_methodology.py::test_conflict_tables_match_analyzer).
+  analyze_control_experiment.py:289:CONSTRAINT_GOALS: dict[str, tuple[str, str]] = {
+  analyze_control_experiment.py:290:    "constraint_recall_simple": ("recall", "simplicity"),
+  analyze_control_experiment.py:291:    "constraint_accuracy_simple": ("accuracy", "simplicity"),
+  analyze_control_experiment.py:292:    "constraint_simple_accuracy": ("simplicity", "accuracy"),
+  analyze_control_experiment.py:293:}
+  analyze_control_experiment.py:294:WORDING_TYPES = ("original", "paraphrase", "keyword_conflict", "constraint_conflict")
+  analyze_control_experiment.py:295:
+  analyze_control_experiment.py:296:# ──────────────────────────────────────────────────────────────────────────
+  analyze_control_experiment.py:297:# Pipeline Distance (section 8): a Gower-style dissimilarity between two
+  analyze_control_experiment.py:298:# pipelines' decisions — categorical fields contribute 0 (match) or 1
+  analyze_control_experiment.py:299:# (mismatch), numeric fields contribute |a-b| normalized by that field's
+  analyze_control_experiment.py:300:# observed range within the same (dataset, decision_mode) group, then all
+  analyze_control_experiment.py:301:# contributing fields are averaged into a single 0-1 score. Standard mixed-
+  analyze_control_experiment.py:302:# type dissimilarity measure (Gower 1971) — not a bespoke metric, so it
+  analyze_control_experiment.py:303:# needs no new validation, just correct field typing below.
+  analyze_control_experiment.py:304:DISTANCE_CATEGORICAL_FIELDS = (
+  analyze_control_experiment.py:305:    "encoding_type", "scaling_method", "outlier_strategy", "duplicate_handling",
+  analyze_control_experiment.py:306:    "imbalance_handling", "feature_selection_method", "cv_strategy", "best_model",
+> analyze_control_experiment.py:1840:def acceptance_criteria_report(df: pd.DataFrame, out_csv: str | None = None,
+  analyze_control_experiment.py:1841:                               n_boot: int = 10000, seed: int = 12345,
+  analyze_control_experiment.py:1842:                               outcomes_out: str | None = None, ground_truth: str | None = None) -> 
+pd.DataFrame:
+  analyze_control_experiment.py:1843:    rec = score_acceptance(df)
+> analyze_control_experiment.py:1844:    print(f"Criteria version: {CRITERIA_VERSION} [{_criteria_status()}] 
+hash={criteria_fingerprint()[:12]} "
+  analyze_control_experiment.py:1845:          f"tolerance={CRITERIA_TOLERANCE} (see FROZEN_CRITERIA)")
+  analyze_control_experiment.py:1846:    for g, specs in FROZEN_CRITERIA.items():
+  analyze_control_experiment.py:1847:        print(f"  {g}: " + "; ".join(f"{f} [improve {ik}" + (f", violate {vk}" if vk else "") + "]" for 
+f, ik, vk in specs))
+  analyze_control_experiment.py:1848:    if rec.empty:
+  analyze_control_experiment.py:1849:        print("\nNo scorable rows (need baseline + goal rows per dataset/mode/repeat).")
+  analyze_control_experiment.py:1850:        return rec
+  analyze_control_experiment.py:1851:    own = rec[rec["role"] == "own"]
+  analyze_control_experiment.py:1852:    print("\nDAR_strict = improved / checked primary decisions; violation_rate = any unacceptable 
+decision; "
+  analyze_control_experiment.py:1853:          "pass_rate = no violation and >= 1 improvement. Reported SEPARATELY per wording type; 
+fallback rows excluded.")
+  analyze_control_experiment.py:1854:    for wtype in WORDING_TYPES:
+  analyze_control_experiment.py:1855:        sub = own[own["wording_type"] == wtype]
+  analyze_control_experiment.py:1856:        print(f"\n[{wtype}]")
+  analyze_control_experiment.py:1857:        if sub.empty:
+  analyze_control_experiment.py:1858:            print("  no rows (condition not run, or run without the corresponding --include-* flag).")
+  analyze_control_experiment.py:1859:            continue
+  analyze_control_experiment.py:1860:        tab = sub.groupby(["decision_mode", "target"]).agg(
+  analyze_control_experiment.py:1861:            n_runs=("run_uuid", "count"), DAR_strict=("dar_strict", "mean"),
+  analyze_control_experiment.py:1862:            violation_rate=("violated_any", "mean"), pass_rate=("passed", "mean")).round(3)
+  analyze_control_experiment.py:1863:        print(tab.to_string())
+  analyze_control_experiment.py:1864:
+  analyze_control_experiment.py:1865:    fo = own[own["wording_type"] == "original"][["decision_mode", "target", 
+"field_outcomes"]].explode("field_outcomes").dropna()
+  analyze_control_experiment.py:1866:    if not fo.empty:
+  analyze_control_experiment.py:1867:        parts = pd.DataFrame(fo["field_outcomes"].tolist(), index=fo.index, columns=["goal", "field", 
+"outcome"])
+  analyze_control_experiment.py:1868:        fo = pd.concat([fo[["decision_mode"]], parts], axis=1)
+  analyze_control_experiment.py:1869:        tab = fo.groupby(["goal", "field", "decision_mode", "outcome"]).size().unstack("outcome", 
+fill_value=0)
+  analyze_control_experiment.py:1870:        for c in ("improved", "neutral", "violated"):
+  analyze_control_experiment.py:1871:            if c not in tab.columns:
+  analyze_control_experiment.py:1872:                tab[c] = 0
+  analyze_control_experiment.py:1873:        tab = tab[["improved", "neutral", "violated"]]
+  analyze_control_experiment.py:1874:        print("\nCriteria diagnostics (original wording): decision outcomes per field and mode. A field 
+that is 'neutral' "
+  analyze_control_experiment.py:1875:              "in >=95% of runs in EVERY mode cannot discriminate and silently caps DAR_strict:")
+  analyze_control_experiment.py:1876:        print(tab.to_string())
+  analyze_control_experiment.py:1877:        inert = [(g, f) for (g, f), grp in tab.groupby(level=[0, 1])
+  analyze_control_experiment.py:1878:                 if (grp["neutral"].sum() / max(1, grp.to_numpy().sum())) >= 0.95]
+  analyze_control_experiment.py:1879:        if inert:
+  analyze_control_experiment.py:1880:            print("  [inert] " + ", ".join(f"{g}.{f}" for g, f in inert)
+  analyze_control_experiment.py:1881:                  + "  -> review on PILOT data before the final run; do not tune criteria on the data 
+you will report.")
+  analyze_control_experiment.py:1882:
+  analyze_control_experiment.py:1883:    paired_alignment_report(rec, n_boot, seed)
+  analyze_control_experiment.py:1884:    wording_robustness_report(rec, n_boot, seed)
+> analyze_control_experiment.py:2042:#   stamps it on every row it writes (columns criteria_version / criteria_hash / stimuli_hash / 
+git_commit).
+  analyze_control_experiment.py:2043:#   Freeze procedure: finish the pilot -> edit FROZEN_CRITERIA -> run this analyzer once -> copy the 
+printed 12+ character
+  analyze_control_experiment.py:2044:#   hash into CRITERIA_FROZEN_HASH -> commit to git. Any later edit of the criteria is reported as 
+"EDITED AFTER FREEZE".
+  analyze_control_experiment.py:2045:# ──────────────────────────────────────────────────────────────────────────
+  analyze_control_experiment.py:2046:def criteria_fingerprint() -> str:
+  analyze_control_experiment.py:2047:    payload = {"tolerance": CRITERIA_TOLERANCE, "criteria": FROZEN_CRITERIA, "constraints": 
+CONSTRAINT_GOALS}
+  analyze_control_experiment.py:2048:    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+  analyze_control_experiment.py:2049:
+  analyze_control_experiment.py:2050:
+  analyze_control_experiment.py:2051:def _criteria_status() -> str:
+  analyze_control_experiment.py:2052:    cur = criteria_fingerprint()
+  analyze_control_experiment.py:2053:    fh = str(CRITERIA_FROZEN_HASH or "").strip().lower()
+  analyze_control_experiment.py:2054:    if not fh:
+  analyze_control_experiment.py:2055:        return "DRAFT - pilot only (CRITERIA_FROZEN_HASH not set)"
+  analyze_control_experiment.py:2056:    if len(fh) >= 12 and cur.startswith(fh):
+  analyze_control_experiment.py:2057:        return "FROZEN"
+  analyze_control_experiment.py:2058:    return "EDITED AFTER FREEZE - current criteria hash differs from CRITERIA_FROZEN_HASH"
+  analyze_control_experiment.py:2059:
+  analyze_control_experiment.py:2060:
+  analyze_control_experiment.py:2061:def provenance_report(df: pd.DataFrame) -> str:
+  analyze_control_experiment.py:2062:    """Prints the criteria status and the protocol fingerprints recorded in the CSV. Returns the status 
+string."""
+  analyze_control_experiment.py:2063:    cur = criteria_fingerprint()
+  analyze_control_experiment.py:2064:    status = _criteria_status()
+> analyze_control_experiment.py:2065:    print(f"Criteria version : {CRITERIA_VERSION}")
+  analyze_control_experiment.py:2066:    print(f"Criteria status  : {status}")
+  analyze_control_experiment.py:2067:    print(f"Criteria hash    : {cur}")
+  analyze_control_experiment.py:2068:    for col, label in (("criteria_hash", "criteria at run time"), ("git_commit", "git commit")):
+  analyze_control_experiment.py:2069:        if col not in df.columns:
+  analyze_control_experiment.py:2070:            print(f"  {col}: column absent (this CSV predates provenance recording; the protocol cannot 
+be verified)")
+  analyze_control_experiment.py:2071:            continue
+  analyze_control_experiment.py:2072:        vals = df[col].astype(str).str.strip()
+  analyze_control_experiment.py:2073:        vals = vals[~vals.isin(["", "nan", "None"])]
+  analyze_control_experiment.py:2074:        n_blank = len(df) - len(vals)
+  analyze_control_experiment.py:2075:        counts = vals.value_counts()
+  analyze_control_experiment.py:2076:        shown = ", ".join(f"{str(k)[:12]} x{v}" for k, v in counts.items()) or "none recorded"
+  analyze_control_experiment.py:2077:        print(f"  {col}: {len(counts)} distinct ({label}): {shown}" + (f"; {n_blank} row(s) without a 
+value" if n_blank else ""))
+  analyze_control_experiment.py:2078:    if "stimuli_hash" not in df.columns:
+  analyze_control_experiment.py:2079:        print("  stimuli_hash: column absent (this CSV predates provenance recording; wording edits 
+cannot be detected)")
+  analyze_control_experiment.py:2080:    elif "condition" in df.columns:
+  analyze_control_experiment.py:2081:        sh = df[["condition", "stimuli_hash"]].copy()
+  analyze_control_experiment.py:2082:        sh["stimuli_hash"] = sh["stimuli_hash"].astype(str).str.strip()
+  analyze_control_experiment.py:2083:        sh = sh[~sh["stimuli_hash"].isin(["", "nan", "None"])]
+  analyze_control_experiment.py:2084:        per_cond = sh.groupby("condition")["stimuli_hash"].nunique()
+  analyze_control_experiment.py:2085:        changed = sorted(per_cond[per_cond > 1].index.tolist())
+  analyze_control_experiment.py:2086:        print(f"  stimuli_hash: {len(per_cond)} condition(s) with a recorded goal-text hash; "
+  analyze_control_experiment.py:2087:              f"{len(changed)} with more than one wording")
+  analyze_control_experiment.py:2088:        if changed:
+  analyze_control_experiment.py:2089:            print(f"  [WARN] the goal text changed between runs for: {changed}. Rows of one condition 
+no longer share one "
+  analyze_control_experiment.py:2090:                  "wording; re-run those conditions or analyze the groups separately.")
+  analyze_control_experiment.py:2091:    if "criteria_hash" in df.columns:
+  analyze_control_experiment.py:2092:        rec = df["criteria_hash"].astype(str).str.strip()
+  analyze_control_experiment.py:2093:        rec = rec[~rec.isin(["", "nan", "None"])]
+  analyze_control_experiment.py:2094:        if len(rec) and (rec != cur).any():
+  analyze_control_experiment.py:2095:            print(f"  [WARN] {int((rec != cur).sum())} row(s) were collected under criteria that differ 
+from the criteria in "
+  analyze_control_experiment.py:2096:                  "this analyzer. The criteria were edited after data collection: say so in the paper.")
+  analyze_control_experiment.py:2097:    if status.startswith("DRAFT"):
+  analyze_control_experiment.py:2098:        print("  NOTE: draft criteria. Treat everything below as PILOT output; do not report it as 
+confirmatory.")
+  analyze_control_experiment.py:2099:    return status
+  analyze_control_experiment.py:2100:
+  analyze_control_experiment.py:2101:
+  analyze_control_experiment.py:2102:# ──────────────────────────────────────────────────────────────────────────
+  analyze_control_experiment.py:2103:# Audit trail: long-format per-decision outcomes (one row per run x criterion), plus target errors
+  analyze_control_experiment.py:2104:# ──────────────────────────────────────────────────────────────────────────
+  analyze_control_experiment.py:2105:OUTCOME_LONG_COLUMNS = [
+> analyze_control_experiment.py:2481:        "--criteria-out", default="acceptance_criteria_report.csv",
+  analyze_control_experiment.py:2482:        help="Where to write per-run frozen-criteria scores (section 7b). Pass '' to skip writing.",
+  analyze_control_experiment.py:2483:    )
+  analyze_control_experiment.py:2484:    parser.add_argument(
+  analyze_control_experiment.py:2485:        "--outcomes-out", default="acceptance_outcomes_long.csv",
+  analyze_control_experiment.py:2486:        help="Where to write the long-format per-decision outcomes (one row per run x criterion field, 
+plus target errors "
+  analyze_control_experiment.py:2487:             "when an answer key is available). Pass '' to skip writing.",
+  analyze_control_experiment.py:2488:    )
+  analyze_control_experiment.py:2489:    parser.add_argument(
+  analyze_control_experiment.py:2490:        "--pdc-out", default="paraphrase_decision_consistency.csv",
+  analyze_control_experiment.py:2491:        help="Where to write per-(mode, dataset, goal) Paraphrase Decision Consistency (section 7c). 
+Pass '' to skip.",
+  analyze_control_experiment.py:2492:    )
+  analyze_control_experiment.py:2493:    parser.add_argument(
+  analyze_control_experiment.py:2494:        "--ground-truth", default="ground_truth.json",
+  analyze_control_experiment.py:2495:        help="Answer key for the target-error rows of the long-format file (falls back to the table 
+inside ground_truth.py "
+  analyze_control_experiment.py:2496:             "when the file is missing). Pass '' to skip target-error rows.",
+  analyze_control_experiment.py:2497:    )
+  analyze_control_experiment.py:2498:    parser.add_argument(
+  analyze_control_experiment.py:2499:        "--wording-labels", nargs="*", default=None, metavar="CSV",
+  analyze_control_experiment.py:2500:        help="Filled blind labelling sheets (one per rater, from control_experiment.py 
+--export-wording-sheet). Enables "
+  analyze_control_experiment.py:2501:             "section 7d: agreement with the intended label and between raters.",
+  analyze_control_experiment.py:2502:    )
+  analyze_control_experiment.py:2503:    parser.add_argument(
+  analyze_control_experiment.py:2504:        "--require-frozen", action="store_true",
+  analyze_control_experiment.py:2505:        help="Exit with code 2 unless CRITERIA_FROZEN_HASH is set and matches the current criteria (use 
+for the confirmatory analysis).",
+  analyze_control_experiment.py:2506:    )
+  analyze_control_experiment.py:2507:    parser.add_argument("--bootstrap-n", type=int, default=10000, help="Dataset-level bootstrap 
+resamples (section 7b).")
+  analyze_control_experiment.py:2508:    parser.add_argument("--bootstrap-seed", type=int, default=12345, help="RNG seed for the bootstrap 
+(section 7b).")
+  analyze_control_experiment.py:2509:    args = parser.parse_args()
+  analyze_control_experiment.py:2510:
+  analyze_control_experiment.py:2511:    df = pd.read_csv(args.csv)
+  analyze_control_experiment.py:2512:    df = _add_derived_goal_columns(df)
+  analyze_control_experiment.py:2513:    _deg = df["degenerate_run"].astype(bool)
+  analyze_control_experiment.py:2514:    if _deg.any():
+  analyze_control_experiment.py:2515:        _where = df.loc[_deg, ["decision_mode", "condition", "repeat_idx"]].astype(str).agg("/".join, 
+axis=1).tolist() \
+  analyze_control_experiment.py:2516:            if {"decision_mode", "condition", "repeat_idx"} <= set(df.columns) else []
+  analyze_control_experiment.py:2517:        if args.exclude_degenerate:
+  analyze_control_experiment.py:2518:            print(f"[info] --exclude-degenerate: dropping {int(_deg.sum())} constant-predictor row(s): 
+{_where}")
+  analyze_control_experiment.py:2519:            df = df[~_deg].reset_index(drop=True)
+  analyze_control_experiment.py:2520:        else:
+  analyze_control_experiment.py:2521:            print(f"[warn] {int(_deg.sum())} row(s) won with a constant predictor (balanced accuracy 
+0.5): {_where}. "
+> analyze_control_experiment.py:2643:    acceptance_criteria_report(df_clean, out_csv=(args.criteria_out or None),
+  analyze_control_experiment.py:2644:                               n_boot=args.bootstrap_n, seed=args.bootstrap_seed,
+  analyze_control_experiment.py:2645:                               outcomes_out=(args.outcomes_out or None), 
+ground_truth=(args.ground_truth or None))
+  analyze_control_experiment.py:2646:
+  analyze_control_experiment.py:2647:    print()
+  analyze_control_experiment.py:2648:    print("=" * 78)
+  analyze_control_experiment.py:2649:    print("7c. PARAPHRASE DECISION CONSISTENCY - same intent, reworded: do the decisions stay the 
+same?")
+  analyze_control_experiment.py:2650:    print("=" * 78)
+  analyze_control_experiment.py:2651:    paraphrase_consistency_report(df_clean, out_csv=(args.pdc_out or None),
+  analyze_control_experiment.py:2652:                                  n_boot=args.bootstrap_n, seed=args.bootstrap_seed)
+  analyze_control_experiment.py:2653:
+  analyze_control_experiment.py:2654:    print()
+  analyze_control_experiment.py:2655:    print("=" * 78)
+  analyze_control_experiment.py:2656:    print("7d. WORDING VALIDATION - do independent blind raters read each wording as intended?")
+  analyze_control_experiment.py:2657:    print("=" * 78)
+  analyze_control_experiment.py:2658:    if args.wording_labels:
+  analyze_control_experiment.py:2659:        wording_validation_report(args.wording_labels)
+  analyze_control_experiment.py:2660:    else:
+  analyze_control_experiment.py:2661:        print("No labels supplied. Run `python control_experiment.py --export-wording-sheet 
+wording_sheet.csv`, give each "
+  analyze_control_experiment.py:2662:              "rater their own copy, then pass the filled files with --wording-labels.")
+  analyze_control_experiment.py:2663:
+  analyze_control_experiment.py:2664:    print()
+  analyze_control_experiment.py:2665:    print("=" * 78)
+  analyze_control_experiment.py:2666:    print("8. PIPELINE DISTANCE - Gower distance from baseline vs run-to-run noise floor")
+  analyze_control_experiment.py:2667:    print("=" * 78)
+  analyze_control_experiment.py:2668:    pipeline_distance_report(df_clean, out_csv=(args.distance_out or None))
+  analyze_control_experiment.py:2669:
+  analyze_control_experiment.py:2670:
+  analyze_control_experiment.py:2671:if __name__ == "__main__":
+  analyze_control_experiment.py:2672:    main()
+
+

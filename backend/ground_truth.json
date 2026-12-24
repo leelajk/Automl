@@ -1,0 +1,15 @@
+{
+  "_note": "Answer key for the 8 paper datasets plus the 2 pilot datasets (heart_disease, wine_quality_red). Keys = file names in backend/sample_data. Replaces the built-in dict in ground_truth.py when this file exists. earthquake.csv / bank.csv are kept for older runs.",
+  "abalone.csv": {"target": "Rings", "task": "regression", "leak_columns": []},
+  "Automobile_data.csv": {"target": "price", "task": "regression", "leak_columns": []},
+  "breast_cancer_wdbc.csv": {"target": "diagnosis", "task": "classification", "leak_columns": ["id"]},
+  "bank_marketing.csv": {"target": "deposit", "task": "classification", "leak_columns": ["duration"]},
+  "california_housing.csv": {"target": "median_house_value", "task": "regression", "leak_columns": []},
+  "german_credit.csv": {"target": "Risk", "task": "classification", "leak_columns": []},
+  "insurance.csv": {"target": "charges", "task": "regression", "leak_columns": []},
+  "telco_churn.csv": {"target": "Churn", "task": "classification", "leak_columns": ["customerID"]},
+  "heart_disease.csv": {"target": "target", "task": "classification", "leak_columns": []},
+  "wine_quality_red.csv": {"target": "quality", "task": "classification", "leak_columns": []},
+  "earthquake.csv": {"target": "alert", "task": "classification", "leak_columns": ["sig", "mmi", "cdi"]},
+  "bank.csv": {"target": "y", "task": "classification", "leak_columns": ["duration"]}
+}

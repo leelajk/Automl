@@ -1,0 +1,248 @@
+==============================================================================
+0. DATA QUALITY - rows excluded from decision-level sections (2, 2b, 3, 5, 6, 7, 8)
+==============================================================================
+No llm-mode rows had supervisor/training LLM errors. All rows are used.
+
+==============================================================================
+1. SUMMARY - per dataset x decision_mode x condition (fallback rows excluded, see section 0)
+==============================================================================
+                                              n_runs  n_errors  mean_accuracy  std_accuracy  mean_precision  mean_recall  std_recall  mean_primary_metric  std_primary_metric  mean_n_features  std_n_features  mean_fit_seconds  std_fit_seconds   most_common_model most_common_scaling most_common_encoding most_common_outlier_strategy most_common_feature_selection
+dataset             decision_mode condition                                                                                                                                                                                                                                                                                                                              
+Automobile_data.csv deterministic accuracy         3         0            NaN           NaN             NaN          NaN         NaN           -3305.0453            435.4573             25.0             0.0           21.0620          18.5095  lightgbm_regressor              robust              ordinal                  clip_zscore                 select_k_best
+                                  baseline         3         0            NaN           NaN             NaN          NaN         NaN           -3305.0453            435.4573             25.0             0.0           20.2559          17.4975  lightgbm_regressor              robust              ordinal                  clip_zscore                 select_k_best
+                                  recall           3         0            NaN           NaN             NaN          NaN         NaN           -3305.0453            435.4573             25.0             0.0           20.4804          17.8267  lightgbm_regressor              robust              ordinal                  clip_zscore                 select_k_best
+                                  simplicity       3         0            NaN           NaN             NaN          NaN         NaN           -2232.3990            468.7127             25.0             0.0            4.4445           1.3088   linear_regression              robust              ordinal                  clip_zscore                 select_k_best
+                    llm           accuracy         3         0            NaN           NaN             NaN          NaN         NaN           -2331.2812            296.8568             25.0             0.0           48.7912          45.1141  lightgbm_regressor            standard               onehot                     clip_iqr                 select_k_best
+                                  baseline         3         0            NaN           NaN             NaN          NaN         NaN           -2361.3752            281.6738             25.0             0.0           44.3759          42.7399  catboost_regressor            standard               onehot                     clip_iqr                 select_k_best
+                                  recall           3         0            NaN           NaN             NaN          NaN         NaN           -2331.2812            296.8568             25.0             0.0           47.1512          42.0449  lightgbm_regressor            standard               onehot                     clip_iqr                 select_k_best
+                                  simplicity       3         0            NaN           NaN             NaN          NaN         NaN           -2365.5394            418.0832             25.0             0.0            5.7279           0.8876               ridge            standard               onehot                     clip_iqr                 select_k_best
+                    random        accuracy         3         0            NaN           NaN             NaN          NaN         NaN           -3073.4005            158.6960             25.0             0.0            6.3482           3.7063  lightgbm_regressor              robust            frequency                  clip_zscore                          none
+                                  baseline         3         0            NaN           NaN             NaN          NaN         NaN           -2843.2738            529.9459             25.0             0.0           11.7698          13.4705  catboost_regressor            standard            frequency                   remove_iqr                          none
+                                  recall           3         0            NaN           NaN             NaN          NaN         NaN           -2700.2958            370.1420             25.0             0.0            5.6605           2.0418               ridge              minmax            frequency                  clip_zscore                          none
+                                  simplicity       3         0            NaN           NaN             NaN          NaN         NaN           -2491.6164            500.2012             25.0             0.0            2.6769           2.9571               lasso            standard                 none                  clip_zscore                          none
+
+==============================================================================
+2. DID IT LISTEN? - paired Wilcoxon (2 related groups: baseline vs goal), Holm-corrected, with effect size
+==============================================================================
+Skipped 1 dataset/condition combo(s) where the target metric had no valid paired values (e.g. a classification-only metric like 'recall' on a regression dataset � not applicable, not a failure, and excluded from the Holm-Bonferroni family below rather than counted as a non-significant test):
+    [Automobile_data.csv | recall] metric=recall
+
+(Holm-Bonferroni correction applied across 2 tests in this family)
+
+[Automobile_data.csv | baseline vs simplicity] metric=best_model_interpretability_rank baseline_mean=4.3333 simplicity_mean=0.0000 observed=decrease (expected decrease) p_raw=0.2500 p_holm=0.5000 (not significant after correction) effect_size=r=-1.000 -> matches hypothesis
+[Automobile_data.csv | baseline vs accuracy] metric=accuracy_goal_metric baseline_mean=-2361.3752 accuracy_mean=-2331.2812 observed=increase (expected increase) p_raw=1.0000 p_holm=1.0000 (not significant after correction) effect_size=r=1.000 -> matches hypothesis
+
+[Automobile_data.csv | recall] not applicable to 3 run(s) (classification-only goal on a non-classification task) - not counted as failures.
+
+==============================================================================
+3. ABLATION (PRIMARY) - Friedman + Nemenyi post-hoc (3 related groups: llm / deterministic / random)
+==============================================================================
+Omnibus test: Friedman chi-square (k=3 related groups: ('llm', 'deterministic', 'random'))
+(Holm-Bonferroni correction applied across 12 Friedman tests in this family)
+
+[Automobile_data.csv | accuracy | primary_metric_value] n_matched_blocks=3 means: llm=-2331.2812, deterministic=-3305.0453, random=-3073.4005 chi2=4.6667 p_raw=0.0970 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | accuracy | n_features_used] n_matched_blocks=3 means: llm=25.0000, deterministic=25.0000, random=25.0000 chi2=0.0000 p_raw=1.0000 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | accuracy | best_model_fit_seconds] n_matched_blocks=3 means: llm=48.7912, deterministic=21.0620, random=6.3482 chi2=4.6667 p_raw=0.0970 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | baseline | primary_metric_value] n_matched_blocks=3 means: llm=-2361.3752, deterministic=-3305.0453, random=-2843.2738 chi2=2.6667 p_raw=0.2636 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | baseline | n_features_used] n_matched_blocks=3 means: llm=25.0000, deterministic=25.0000, random=25.0000 chi2=0.0000 p_raw=1.0000 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | baseline | best_model_fit_seconds] n_matched_blocks=3 means: llm=44.3759, deterministic=20.2559, random=11.7698 chi2=2.0000 p_raw=0.3679 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | recall | primary_metric_value] n_matched_blocks=3 means: llm=-2331.2812, deterministic=-3305.0453, random=-2700.2958 chi2=4.6667 p_raw=0.0970 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | recall | n_features_used] n_matched_blocks=3 means: llm=25.0000, deterministic=25.0000, random=25.0000 chi2=0.0000 p_raw=1.0000 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | recall | best_model_fit_seconds] n_matched_blocks=3 means: llm=47.1512, deterministic=20.4804, random=5.6605 chi2=4.6667 p_raw=0.0970 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | simplicity | primary_metric_value] n_matched_blocks=3 means: llm=-2365.5394, deterministic=-2232.3990, random=-2491.6164 chi2=2.0000 p_raw=0.3679 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | simplicity | n_features_used] n_matched_blocks=3 means: llm=25.0000, deterministic=25.0000, random=25.0000 chi2=0.0000 p_raw=1.0000 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | simplicity | best_model_fit_seconds] n_matched_blocks=3 means: llm=5.7279, deterministic=4.4445, random=2.6769 chi2=2.0000 p_raw=0.3679 p_holm=1.0000 (not significant after correction)
+
+Interpretation: a significant Friedman result means decision_mode (llm/deterministic/random) changes this metric somewhere among the three; the Nemenyi post-hoc says exactly which pairs differ. llm vs deterministic isolates what the LLM adds over the heuristic fallback; llm vs random isolates whether it's beating chance, not just noise.
+
+==============================================================================
+3b. ABLATION (PARAMETRIC CROSS-CHECK) - repeated-measures ANOVA + Tukey HSD
+==============================================================================
+NOTE: this section is a PARAMETRIC ALTERNATIVE, shown only as a cross-check against the Friedman/Nemenyi results above. With ~5 repeats per cell there usually isn't enough data to trust normality/sphericity assumptions, so treat Friedman (section 3) as the primary result and this section as supporting evidence only, not a replacement.
+
+[info] --aggregate-repeats: 12 cell mean(s); repeats averaged per cell: min=3, max=3. Adversarial and paraphrase rows are excluded from the blocks. Only conditions with a value in ALL present modes become blocks.
+
+==============================================================================
+3-agg. ABLATION, CONDITION-AGGREGATED - Friedman + Nemenyi; blocks = conditions, values = cell means
+==============================================================================
+Omnibus test: Friedman chi-square (k=3 related groups: ('llm', 'deterministic', 'random'))
+(Holm-Bonferroni correction applied across 3 Friedman tests in this family)
+
+[Automobile_data.csv | ALL_CONDITIONS | primary_metric_value] n_matched_blocks=4 means: llm=-2347.3693, deterministic=-3036.8837, random=-2777.1466 chi2=3.5000 p_raw=0.1738 p_holm=0.3475 (not significant after correction)
+[Automobile_data.csv | ALL_CONDITIONS | n_features_used] n_matched_blocks=4 means: llm=25.0000, deterministic=25.0000, random=25.0000 chi2=0.0000 p_raw=1.0000 p_holm=1.0000 (not significant after correction)
+[Automobile_data.csv | ALL_CONDITIONS | best_model_fit_seconds] n_matched_blocks=4 means: llm=36.5115, deterministic=16.5607, random=6.6138 chi2=8.0000 p_raw=0.0183 p_holm=0.0549 (not significant after correction)
+
+Interpretation: a significant Friedman result means decision_mode (llm/deterministic/random) changes this metric somewhere among the three; the Nemenyi post-hoc says exactly which pairs differ. llm vs deterministic isolates what the LLM adds over the heuristic fallback; llm vs random isolates whether it's beating chance, not just noise.
+
+==============================================================================
+3b-agg. PARAMETRIC CROSS-CHECK on condition-aggregated blocks
+==============================================================================
+NOTE: this section is a PARAMETRIC ALTERNATIVE, shown only as a cross-check against the Friedman/Nemenyi results above. With ~5 repeats per cell there usually isn't enough data to trust normality/sphericity assumptions, so treat Friedman (section 3) as the primary result and this section as supporting evidence only, not a replacement.
+
+[Automobile_data.csv | ALL_CONDITIONS | primary_metric_value] Shapiro-Wilk: llm=normal(p=0.072), deterministic=n/a(constant), random=normal(p=0.998) | RM-ANOVA F=5.7100 p=0.0409 *** significant ***
+    -> Tukey HSD pairwise (approximate, treats groups as independent):
+       deterministic vs llm: meandiff=689.5144 p_adj=0.0447 reject_H0=True
+       deterministic vs random: meandiff=259.7371 p_adj=0.5497 reject_H0=False
+       llm vs random: meandiff=-429.7773 p_adj=0.2286 reject_H0=False
+[Automobile_data.csv | ALL_CONDITIONS | n_features_used] Shapiro-Wilk: llm=n/a(constant), deterministic=n/a(constant), random=n/a(constant) | RM-ANOVA F=-0.6122 p=1.0000 (not significant)
+[Automobile_data.csv | ALL_CONDITIONS | best_model_fit_seconds] Shapiro-Wilk: llm=non-normal(p=0.015), deterministic=non-normal(p=0.005), random=normal(p=0.657) | RM-ANOVA F=10.3867 p=0.0113 *** significant ***
+    -> Tukey HSD pairwise (approximate, treats groups as independent):
+       deterministic vs llm: meandiff=19.9508 p_adj=0.1291 reject_H0=False
+       deterministic vs random: meandiff=-9.9469 p_adj=0.5461 reject_H0=False
+       llm vs random: meandiff=-29.8977 p_adj=0.0241 reject_H0=True
+
+==============================================================================
+4. COST / LATENCY
+==============================================================================
+               n_runs  mean_supervisor_latency_s  mean_supervisor_tokens  mean_training_latency_s  mean_training_tokens  mean_run_seconds
+decision_mode                                                                                                                            
+deterministic      12                        NaN                     NaN                      NaN                   NaN          103.8261
+llm                12                     8.0585              17612.5833                   2.2674             8711.6667          564.4848
+random             12                        NaN                     NaN                      NaN                   NaN           55.4992
+
+For decision_mode='llm': the two LLM calls account for 7.9% of total wall-clock run time on average, and 26324 tokens/run on average (both calls combined).
+decision_mode='deterministic' runs take 0.18x the wall-clock time of 'llm' runs on average (i.e. 'llm' is 5.44x 'deterministic').
+decision_mode='random' runs take 0.10x the wall-clock time of 'llm' runs on average (i.e. 'llm' is 10.17x 'random').
+
+Cost vs. outcome-metric gain (primary_metric_value; llm vs each other decision_mode), by dataset x condition (non-adversarial only):
+    [Automobile_data.csv | accuracy] llm vs deterministic: ~26296 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over deterministic = +973.7641
+    [Automobile_data.csv | accuracy] llm vs random: ~26296 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over random = +742.1192
+    [Automobile_data.csv | baseline] llm vs deterministic: ~26324 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over deterministic = +943.6700
+    [Automobile_data.csv | baseline] llm vs random: ~26324 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over random = +481.8985
+    [Automobile_data.csv | recall] llm vs deterministic: ~26395 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over deterministic = +973.7641
+    [Automobile_data.csv | recall] llm vs random: ~26395 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over random = +369.0146
+    [Automobile_data.csv | simplicity] llm vs deterministic: ~26282 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over deterministic = -133.1405
+    [Automobile_data.csv | simplicity] llm vs random: ~26282 tokens/run (~$0.0000/run at the rates set above), primary_metric_value gain over random = +126.0770
+
+==============================================================================
+4b. LLM FAILURE / FALLBACK ANALYSIS - when and why each LLM call falls back
+==============================================================================
+[supervisor LLM (task/preprocessing decision)] 0/12 attempted calls fell back (0.0%)
+
+[training-plan LLM (model families/metrics/CV)] 0/12 attempted calls fell back (0.0%)
+
+[report-writing LLM (pipeline_explanation polish � only attempted when user_goal is set)] 4/9 attempted calls fell back (44.4%)
+    other: 4 (100.0% of failures, 44.4% of attempts)
+
+Note: these are CALL failures (the LLM never returned a usable response, so the run silently used a fallback), not DECISION failures (the LLM responded fine but the resulting pipeline didn't match the stated goal) � see section 2b for the latter.
+
+==============================================================================
+4c. REPORT-WRITING LLM ABLATION - explanation reliability/cost, separate from decision quality
+==============================================================================
+Attempted (user_goal set) in 9/12 llm-mode runs (75.0%) � the rest had an empty goal, so no report-LLM call was made (this is expected behavior, not a failure).
+Of those, 5/9 (55.6%) returned usable polished text; the rest silently fell back to the deterministic pipeline_explanation (see section 4b for why).
+Mean latency across attempted calls: 9.87s | mean tokens: 1456
+
+Attempt/success rate by condition (a goal-empty condition like 'baseline' should show 0% attempted):
+    accuracy: attempted=3/3 (100.0%), used=2/3 (66.7% of attempted)
+    baseline: attempted=0/3 (0.0%), used=0/1 (0.0% of attempted)
+    recall: attempted=3/3 (100.0%), used=2/3 (66.7% of attempted)
+    simplicity: attempted=3/3 (100.0%), used=1/3 (33.3% of attempted)
+
+Interpretation: this section reports the report-writing LLM's OWN reliability/cost, independent of whether the underlying pipeline decision (section 3) was good � a run can have a perfect supervisor decision and a failed report-LLM polish pass, or vice versa. Do not fold this into an 'LLM helped by X%' accuracy claim; it has no accuracy axis of its own.
+
+==============================================================================
+5. ADVERSARIAL / CONTRADICTORY GOALS
+==============================================================================
+No adversarial-condition rows found. Re-run control_experiment.py with --include-adversarial.
+
+==============================================================================
+6. DECISION STABILITY - agreement rate across repeats, per decision_mode
+==============================================================================
+[llm | Automobile_data.csv | accuracy] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[llm | Automobile_data.csv | baseline] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=33% -> mean_agreement=89%
+[llm | Automobile_data.csv | recall] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[llm | Automobile_data.csv | simplicity] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[deterministic | Automobile_data.csv | accuracy] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[deterministic | Automobile_data.csv | baseline] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[deterministic | Automobile_data.csv | recall] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[deterministic | Automobile_data.csv | simplicity] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=100%, scaling_method=100%, imbalance_handling=100%, cv_strategy=100%, best_model=67% -> mean_agreement=94%
+[random | Automobile_data.csv | accuracy] n_repeats=3 agreement: outlier_strategy=67%, encoding_type=33%, scaling_method=67%, imbalance_handling=100%, cv_strategy=67%, best_model=67% -> mean_agreement=67%
+[random | Automobile_data.csv | baseline] n_repeats=3 agreement: outlier_strategy=67%, encoding_type=33%, scaling_method=67%, imbalance_handling=100%, cv_strategy=67%, best_model=33% -> mean_agreement=61%
+[random | Automobile_data.csv | recall] n_repeats=3 agreement: outlier_strategy=100%, encoding_type=67%, scaling_method=33%, imbalance_handling=100%, cv_strategy=67%, best_model=67% -> mean_agreement=72%
+[random | Automobile_data.csv | simplicity] n_repeats=3 agreement: outlier_strategy=67%, encoding_type=33%, scaling_method=67%, imbalance_handling=100%, cv_strategy=67%, best_model=33% -> mean_agreement=61%
+
+Per-decision_mode overall agreement (mean across all cells and fields):
+decision_mode
+deterministic    0.9444
+llm              0.9306
+random           0.6528
+
+Per-field agreement, averaged across all cells within each decision_mode:
+               outlier_strategy  encoding_type  scaling_method  imbalance_handling  cv_strategy  best_model
+decision_mode                                                                                              
+deterministic              1.00         1.0000          1.0000                 1.0       1.0000      0.6667
+llm                        1.00         1.0000          1.0000                 1.0       1.0000      0.5833
+random                     0.75         0.4167          0.5833                 1.0       0.6667      0.5000
+
+Interpretation: agreement=100% means every repeat in that cell made the identical choice for that field. 'deterministic' should sit at (or extremely near) 100% across the board � if it doesn't, that's a bug in the heuristic fallback, not a subtle finding, since it's supposed to be the same every time. 'random' should sit near chance level per field (roughly 1/k for a field with k discrete options) � noticeably higher than chance would mean that field isn't actually being randomized. 'llm' is the one genuinely open result here: high agreement means the plan is reproducible run-to-run under identical input; low agreement on a specific field flags exactly where the LLM's decision is least stable, which matters in practice if you expect a re-run to produce the same pipeline.
+
+==============================================================================
+7. DECISION ALIGNMENT RATE - pipeline-level decisions vs goal, llm vs random chance baseline
+==============================================================================
+[dar] 9 run(s) skipped as NOT APPLICABLE (classification-only goal, e.g. recall, on a regression target) - not scored as failures.
+Mean Decision Alignment Rate by decision_mode x condition (fraction of checked pipeline decisions that moved the goal-consistent direction):
+
+moved_aligned = headroom-adjusted movement vs same-repeat baseline (headline); state_aligned = old 'condition row is in goal state' metric, inflated when baseline already sat there.
+
+                          n_runs  moved_aligned_rate  n_with_headroom  state_aligned_rate
+decision_mode condition                                                                  
+deterministic accuracy         3              0.0000                3              0.3333
+              simplicity       3              0.2222                3              0.5667
+llm           accuracy         3              0.0000                3              0.3333
+              simplicity       3              0.2778                3              0.5333
+random        accuracy         3              0.3333                3              0.6111
+              simplicity       3              0.1667                3              0.6000
+
+llm vs random chance-baseline comparison (per condition):
+
+  [simplicity] llm_mean=0.278 (n=3) random_mean=0.167 (n=3) p=0.8137 (not significant) effect_size(r)=-0.222
+  [accuracy] llm_mean=0.000 (n=3) random_mean=0.333 (n=3) p=0.5050 (not significant) effect_size(r)=0.333
+  [recall] not enough data in both modes to test (llm n=0, random n=0). Skipping.
+
+15 run(s) where fewer than half of checked decisions aligned with the stated goal (candidates for the 'honest failures' section � cross-reference with flag_failures() above).
+
+Suggested paper sentence (edit numbers before using):
+  "Beyond the final outcome metric, we measured a Decision Alignment Rate: the fraction of individual pipeline-level choices (e.g. feature selection, polynomial features, hyperparameter tuning, model family complexity) that moved in the direction implied by the user's stated goal, relative to a matched baseline run. Under the llm decision mode this rate averaged {llm_rate}, compared to {rand_rate} under the random ablation baseline (p={p})."
+
+Wrote 18 per-run decision-alignment rows to decision_alignment_report.csv
+
+==============================================================================
+8. PIPELINE DISTANCE - Gower distance from baseline vs run-to-run noise floor
+==============================================================================
+Mean Pipeline Distance from baseline, by decision_mode x condition (0=identical pipeline, 1=maximally different):
+
+                          n_runs  mean_distance
+decision_mode condition                        
+deterministic accuracy         3         0.0370
+              recall           3         0.0370
+              simplicity       3         0.0833
+llm           accuracy         3         0.0833
+              recall           3         0.0833
+              simplicity       3         0.1389
+random        accuracy         3         0.4298
+              recall           3         0.4347
+              simplicity       3         0.4359
+
+Noise floor (mean pairwise distance among baseline repeats given IDENTICAL input, per decision_mode):
+decision_mode
+deterministic    0.0556
+llm              0.1389
+random           0.4615
+
+Condition distance vs that mode's own noise floor (Mann-Whitney U):
+
+  [llm | simplicity] condition_mean=0.139 (n=3) noise_floor_mean=0.139 (n=3) p=0.6374 (not significant) effect_size(r)=0.333
+  [llm | accuracy] condition_mean=0.083 (n=3) noise_floor_mean=0.139 (n=3) p=0.1876 (not significant) effect_size(r)=0.667
+  [llm | recall] condition_mean=0.083 (n=3) noise_floor_mean=0.139 (n=3) p=0.1876 (not significant) effect_size(r)=0.667
+  [deterministic | simplicity] condition_mean=0.083 (n=3) noise_floor_mean=0.056 (n=3) p=0.5050 (not significant) effect_size(r)=-0.333
+  [deterministic | accuracy] condition_mean=0.037 (n=3) noise_floor_mean=0.056 (n=3) p=0.6531 (not significant) effect_size(r)=0.333
+  [deterministic | recall] condition_mean=0.037 (n=3) noise_floor_mean=0.056 (n=3) p=0.6531 (not significant) effect_size(r)=0.333
+  [random | simplicity] condition_mean=0.436 (n=3) noise_floor_mean=0.462 (n=3) p=0.7000 (not significant) effect_size(r)=0.333
+  [random | accuracy] condition_mean=0.430 (n=3) noise_floor_mean=0.462 (n=3) p=1.0000 (not significant) effect_size(r)=0.111
+  [random | recall] condition_mean=0.435 (n=3) noise_floor_mean=0.462 (n=3) p=0.7000 (not significant) effect_size(r)=0.333
+
+Suggested paper sentence (edit numbers before using):
+  "Under the llm decision mode, goal-condition pipelines showed a mean Gower distance of {dist} from their matched baseline pipeline, compared to a run-to-run noise floor of {floor} among baseline repeats given identical input (p={p}) � indicating the pipeline changed because of the stated goal, not run-to-run stochasticity."
+
+Wrote 27 per-run pipeline-distance rows to pipeline_distance_report.csv

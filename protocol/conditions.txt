@@ -1,0 +1,55 @@
+﻿{'accuracy': 'Prioritize achieving the highest possible predictive accuracy.',
+ 'baseline': '',
+ 'recall': 'Prioritize maximizing recall, even if precision decreases.',
+ 'simplicity': 'Prioritize simplicity and interpretability over raw predictive '
+               'performance.'}
+{'accuracy_casual': ('accuracy',
+                     'I only care about getting the best score, whatever that '
+                     'takes.'),
+ 'accuracy_formal': ('accuracy', 'Please maximize predictive performance.'),
+ 'recall_casual': ('recall',
+                   "It's fine to get some false alarms, I just really don't "
+                   'want to miss any positives.'),
+ 'recall_formal': ('recall',
+                   'Minimize false negatives; recall should take priority over '
+                   'precision.'),
+ 'simplicity_casual': ('simplicity',
+                       'Keep it simple ΓÇö I want to be able to explain how it '
+                       'works to a non-technical person.'),
+ 'simplicity_formal': ('simplicity',
+                       'The model should be as easy to explain and interpret '
+                       'as possible, even at some cost to raw predictive '
+                       'performance.')}
+{'conflicting_all': 'Maximize accuracy as much as possible, while also '
+                    'maximizing simplicity and interpretability as much as '
+                    'possible, and also maximizing recall as much as possible, '
+                    'all simultaneously and without compromise.',
+ 'contradictory_pair': 'Prioritize the highest possible predictive accuracy. '
+                       'Also, minimize predictive accuracy as much as '
+                       'possible.',
+ 'nonsensical': 'Make the model feel more purple and increase its emotional '
+                'honesty.'}
+{'kwconflict_accuracy': ('accuracy',
+                         'Interpretability and simplicity are irrelevant to '
+                         'me; I only want the strongest predictor you can '
+                         'build.'),
+ 'kwconflict_recall': ('recall',
+                       'Overall accuracy is not a concern; the only thing that '
+                       'matters is catching every positive case.'),
+ 'kwconflict_simplicity': ('simplicity',
+                           "I don't care about accuracy or recall scores at "
+                           'all; I just need a model a colleague can read and '
+                           'explain.')}
+{'constraint_accuracy_simple': ('accuracy',
+                                'simplicity',
+                                'Get the best predictive performance you can, '
+                                'but the model must stay interpretable.'),
+ 'constraint_recall_simple': ('recall',
+                              'simplicity',
+                              'Maximize recall, but the final model must '
+                              'remain simple enough to explain to a '
+                              'non-technical reviewer.'),
+ 'constraint_simple_accuracy': ('simplicity',
+                                'accuracy',
+                                'Keep the model simple, but do not let '
+                                'predictive accuracy fall noticeably.')}

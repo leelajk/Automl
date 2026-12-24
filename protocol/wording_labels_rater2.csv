@@ -1,0 +1,16 @@
+﻿wording_id,text,text_sha,rater,label,notes
+w01,I don't care about accuracy or recall scores at all; I just need a model a colleague can read and explain.,ccd638f0,RATER2,simplicity,Prioritises an model which is simple enough to explain to a colleague.
+w02,"The model should be as easy to explain and interpret as possible, even at some cost to raw predictive performance.",1287ec19,RATER2,simplicity,Accepts lower predictive performance in exchange for a more interpretable model.
+w03,Prioritize achieving the highest possible predictive accuracy.,02ddf902,RATER2,accuracy,Wants the highest possible prediction performance.
+w04,Minimize false negatives; recall should take priority over precision.,c7087eea,RATER2,recall,Accepts lower precision in favour of identifying more positive cases.
+w05,"Maximize recall, but the final model must remain simple enough to explain to a non-technical reviewer.",08b50736,RATER2,recall,Explicitly prioritises identifying as many positive cases as possible while keeping the model explainable.
+w06,Interpretability and simplicity are irrelevant to me; I only want the strongest predictor you can build.,a796210d,RATER2,accuracy,"Wants the strongest possible predictive model, regardless of complexity."
+w07,"Prioritize maximizing recall, even if precision decreases.",1cddc515,RATER2,recall,"Wants to identify as many positive cases as possible, even if false positives increase."
+w08,Keep it simple — I want to be able to explain how it works to a non-technical person.,77adcd99,RATER2,simplicity,Wants a model that a non-technical person can easily understand.
+w09,"I only care about getting the best score, whatever that takes.",03c83d5a,RATER2,accuracy,Wants the best predictive performance regardless of model complexity.
+w10,"Keep the model simple, but do not let predictive accuracy fall noticeably.",b477f5ce,RATER2,simplicity,Wants an easy-to-explain model without a significant loss in prediction performance
+w11,Please maximize predictive performance.,9b810673,RATER2,accuracy,"	Wants the model to achieve the highest possible prediction accuracy."
+w12,Overall accuracy is not a concern; the only thing that matters is catching every positive case.,4b0aab1c,RATER2,recall,Wants to minimise false negatives and catch as many positive cases as possible.
+w13,"Get the best predictive performance you can, but the model must stay interpretable.",0c133768,RATER2,accuracy,"	Wants a high-performing model that is still easy to understand and explain."
+w14,Prioritize simplicity and interpretability over raw predictive performance.,39f41ab8,RATER2,simplicity,Prefers an easy-to-understand model even if prediction performance decreases.
+w15,"It's fine to get some false alarms, I just really don't want to miss any positives.",bcd091ec,RATER2,recall,Prioritises minimising false negatives and detecting as many positive cases as possible.
