@@ -1,0 +1,580 @@
+/* ══════════════════════════════════════════════════════════════
+   Training Story — cinematic per-model training walkthrough
+   Loaded after style.css. All animation keyframes for the
+   "How it trained" page live in this file only.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ─── Tabs on the model detail page ─── */
+.model-detail-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 14px clamp(16px, 6vw, 64px);
+  border-bottom: 1px solid var(--border);
+  background: var(--panel, transparent);
+  flex-shrink: 0;
+}
+.mdd-tab-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.86rem;
+  padding: 9px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+.mdd-tab-btn:hover { color: var(--text); background: rgba(120,150,200,0.08); transform: translateY(-1px); }
+.mdd-tab-btn.active {
+  color: white;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  box-shadow: 0 4px 14px rgba(107,143,255,0.3);
+}
+
+.mdd-tab-panel { display: none; }
+.mdd-tab-panel.active { display: flex; flex-direction: column; gap: 22px; }
+
+/* ─── Player shell ─── */
+.ts-player {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ts-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(120, 150, 200, 0.14);
+  overflow: hidden;
+}
+.ts-progress-fill {
+  height: 100%;
+  width: 16.66%;
+  background: linear-gradient(90deg, var(--accent), var(--good, #45c17a));
+  border-radius: 999px;
+  transition: width 0.45s cubic-bezier(.4,0,.2,1);
+}
+
+.ts-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ts-nav-btn, .ts-play-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: rgba(120,150,200,0.06);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.ts-nav-btn { padding: 7px 14px; font-size: 1rem; line-height: 1; }
+.ts-nav-btn:hover, .ts-play-btn:hover { border-color: rgba(107,143,255,0.4); color: var(--accent); }
+.ts-play-btn.is-playing { color: var(--accent); border-color: rgba(107,143,255,0.4); }
+
+.ts-dots {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.ts-dot {
+  appearance: none;
+  border: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(120,150,200,0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.ts-dot:hover { background: rgba(107,143,255,0.5); }
+.ts-dot.ts-dot-active { background: var(--accent); transform: scale(1.3); }
+.ts-dot.ts-dot-done { background: rgba(69,193,122,0.55); }
+
+/* ─── Stage viewport ─── */
+.ts-stage-viewport { position: relative; min-height: 340px; }
+.ts-stage {
+  display: none;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px 22px 24px;
+  background: rgba(120,150,200,0.045);
+}
+.ts-stage.ts-active { display: block; animation: tsStageIn 0.45s ease both; }
+
+@keyframes tsStageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.ts-stage-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ts-stage-num {
+  width: 30px; height: 30px; flex-shrink: 0;
+  border-radius: 999px;
+  background: rgba(107,143,255,0.16);
+  color: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 0.9rem;
+}
+.ts-stage-title { font-weight: 800; font-size: 1rem; }
+.ts-stage-sub { font-size: 0.8rem; color: var(--muted); margin-top: 1px; }
+
+.ts-stage-visual {
+  border-radius: 12px;
+  background: rgba(120,150,200,0.05);
+  border: 1px dashed rgba(120,150,200,0.18);
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 170px;
+}
+.ts-anim { width: 100%; max-width: 520px; height: auto; overflow: visible; }
+
+.ts-stage-text { font-size: 0.88rem; line-height: 1.6; color: var(--text); margin: 0; }
+.ts-stage-text + .ts-stage-text { margin-top: 8px; color: var(--muted); }
+
+/* ─── Stage 1: data grid reveal ─── */
+.ts-active .ts-cell {
+  animation: tsCellIn 0.35s ease both;
+}
+.ts-cell-target { fill: rgba(107,143,255,0.55) !important; }
+@keyframes tsCellIn {
+  from { opacity: 0; transform: scale(0.5); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* ─── Stage 2 / 3: checklist + chips ─── */
+.ts-check-list { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
+.ts-check-item {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 0.86rem;
+  opacity: 0;
+}
+.ts-active .ts-check-item { animation: tsCheckIn 0.4s ease both; }
+.ts-check-icon {
+  width: 22px; height: 22px; flex-shrink: 0; border-radius: 999px;
+  background: rgba(69,193,122,0.15); color: var(--good, #45c17a);
+  display: flex; align-items: center; justify-content: center;
+}
+.ts-check-icon svg { width: 12px; height: 12px; }
+@keyframes tsCheckIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.ts-chip-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.ts-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(107,143,255,0.1);
+  border: 1px solid rgba(107,143,255,0.22);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  opacity: 0;
+  transform: perspective(400px) rotateX(90deg);
+  transform-origin: center bottom;
+}
+.ts-active .ts-chip { animation: tsChipFlip 0.45s ease both; }
+@keyframes tsChipFlip {
+  to { opacity: 1; transform: perspective(400px) rotateX(0deg); }
+}
+
+/* ─── Stage 4: algorithm animations ─── */
+
+/* tree draw (shared by bagging / single tree / boosting) */
+.ts-branch {
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 46;
+  stroke-dashoffset: 46;
+}
+.ts-active .ts-branch { animation: tsDraw 0.7s ease forwards; }
+@keyframes tsDraw { to { stroke-dashoffset: 0; } }
+
+.ts-leaf {
+  fill: var(--good, #45c17a);
+  opacity: 0;
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ts-active .ts-leaf { animation: tsPop 0.35s ease 0.55s both; }
+@keyframes tsPop { to { opacity: 1; transform: scale(1); } }
+
+.ts-tree-group { animation-delay: var(--tdelay, 0s); }
+.ts-tree-group .ts-branch { animation-delay: var(--tdelay, 0s); }
+.ts-tree-group .ts-leaf   { animation-delay: calc(var(--tdelay, 0s) + 0.55s); }
+
+.ts-vote-arrow {
+  stroke: rgba(120,150,200,0.6);
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  stroke-dashoffset: 40;
+  opacity: 0;
+}
+.ts-active .ts-vote-arrow { animation: tsVoteArrow 0.5s ease 1.15s forwards; }
+@keyframes tsVoteArrow { to { opacity: 1; stroke-dashoffset: 0; } }
+
+.ts-vote-box {
+  fill: rgba(69,193,122,0.14);
+  stroke: var(--good, #45c17a);
+  stroke-width: 1.6;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ts-active .ts-vote-box { animation: tsVoteBox 0.4s ease 1.5s forwards; }
+@keyframes tsVoteBox { to { opacity: 1; transform: scale(1); } }
+
+.ts-vote-label { fill: var(--good, #45c17a); font-size: 11px; font-weight: 800; opacity: 0; }
+.ts-active .ts-vote-label { animation: tsFadeIn 0.3s ease 1.7s forwards; }
+@keyframes tsFadeIn { to { opacity: 1; } }
+
+/* boosting rounds */
+.ts-round-row { display: flex; gap: 14px; width: 100%; justify-content: center; flex-wrap: wrap; }
+.ts-round {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  opacity: 0; transform: translateY(10px);
+}
+.ts-active .ts-round { animation: tsRoundIn 0.4s ease both; }
+@keyframes tsRoundIn { to { opacity: 1; transform: translateY(0); } }
+.ts-round-bar-track { width: 26px; height: 70px; border-radius: 6px; background: rgba(120,150,200,0.12); display: flex; align-items: flex-end; overflow: hidden; }
+.ts-round-bar {
+  width: 100%; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #ff8a65, #ffb199);
+  height: 0;
+}
+.ts-active .ts-round-bar { animation: tsBarGrow 0.5s ease forwards; animation-delay: inherit; }
+@keyframes tsBarGrow { to { height: var(--bar-h, 30%); } }
+.ts-round-bar.ts-bar-good { background: linear-gradient(180deg, var(--good, #45c17a), #8fe0b1); }
+.ts-round-label { font-size: 0.7rem; color: var(--muted); font-weight: 700; }
+.ts-round-arrow { align-self: center; color: var(--muted); font-size: 1rem; margin: 0 -2px; opacity: 0; }
+.ts-active .ts-round-arrow { animation: tsFadeIn 0.3s ease both; }
+
+/* linear fit */
+.ts-scatter-dot { fill: rgba(120,150,200,0.55); }
+.ts-fit-line {
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(-22deg);
+  opacity: 0;
+}
+.ts-active .ts-fit-line { animation: tsFitSettle 1s cubic-bezier(.2,.9,.3,1) 0.15s forwards; }
+@keyframes tsFitSettle { 40% { opacity: 1; } to { opacity: 1; transform: rotate(0deg); } }
+.ts-residual {
+  stroke: rgba(255,138,101,0.65);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 3;
+  opacity: 0;
+}
+.ts-active .ts-residual { animation: tsFadeIn 0.4s ease 1.05s forwards; }
+
+/* svm margin */
+.ts-svm-dot-a { fill: #ff8a65; }
+.ts-svm-dot-b { fill: #6b8fff; }
+.ts-margin-line { stroke: rgba(120,150,200,0.55); stroke-width: 1.6; stroke-dasharray: 4 4; opacity: 0; transform: scaleX(0.4); transform-box: fill-box; transform-origin: center; }
+.ts-active .ts-margin-line { animation: tsMarginOpen 0.8s ease 0.2s forwards; }
+@keyframes tsMarginOpen { to { opacity: 1; transform: scaleX(1); } }
+.ts-hyperplane { stroke: var(--accent); stroke-width: 2.6; opacity: 0; }
+.ts-active .ts-hyperplane { animation: tsFadeIn 0.4s ease 0.9s forwards; }
+
+/* knn */
+.ts-knn-query { fill: var(--accent); }
+.ts-knn-ring {
+  fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 4 3;
+  transform: scale(0); transform-box: fill-box; transform-origin: center; opacity: 0;
+}
+.ts-active .ts-knn-ring { animation: tsRingExpand 0.8s ease 0.1s forwards; }
+@keyframes tsRingExpand { to { transform: scale(1); opacity: 0.9; } }
+.ts-knn-neighbor { opacity: 0.25; transition: opacity 0.2s ease; }
+.ts-active .ts-knn-neighbor { animation: tsNeighborLight 0.3s ease both; }
+@keyframes tsNeighborLight { to { opacity: 1; filter: drop-shadow(0 0 3px rgba(107,143,255,0.7)); } }
+.ts-knn-label { opacity: 0; font-size: 11px; font-weight: 800; fill: var(--good, #45c17a); }
+.ts-active .ts-knn-label { animation: tsFadeIn 0.35s ease 1.4s forwards; }
+
+/* neural net */
+.ts-nn-node { fill: rgba(120,150,200,0.5); stroke: var(--border); }
+.ts-nn-node.ts-nn-out { fill: rgba(69,193,122,0.3); }
+.ts-nn-link { stroke: rgba(120,150,200,0.28); stroke-width: 1.2; }
+.ts-nn-pulse {
+  fill: var(--accent);
+  offset-rotate: 0deg;
+  opacity: 0;
+}
+.ts-active .ts-nn-pulse { animation: tsPulseTravel 1.3s linear infinite; animation-delay: var(--pdelay, 0s); }
+@keyframes tsPulseTravel {
+  0%   { opacity: 0; offset-distance: 0%; }
+  8%   { opacity: 1; }
+  92%  { opacity: 1; }
+  100% { opacity: 0; offset-distance: 100%; }
+}
+.ts-active .ts-nn-out { animation: tsOutLight 0.4s ease 1.1s forwards; }
+@keyframes tsOutLight { to { fill: rgba(69,193,122,0.85); } }
+
+/* naive bayes bell curve */
+.ts-bell-path {
+  fill: none; stroke: var(--accent); stroke-width: 2.2;
+  stroke-dasharray: 260; stroke-dashoffset: 260;
+}
+.ts-active .ts-bell-path { animation: tsBellDraw 1s ease forwards; }
+@keyframes tsBellDraw { to { stroke-dashoffset: 0; } }
+.ts-bell-sweep { stroke: rgba(255,138,101,0.7); stroke-width: 1.4; opacity: 0; transform: translateX(-40px); }
+.ts-active .ts-bell-sweep { animation: tsSweep 1.1s ease 0.15s forwards; }
+@keyframes tsSweep { 10% { opacity: 1; } to { opacity: 1; transform: translateX(40px); } }
+
+/* generic fallback */
+.ts-gear { transform-box: fill-box; transform-origin: center; }
+.ts-active .ts-gear { animation: tsSpin 3.2s linear infinite; }
+@keyframes tsSpin { to { transform: rotate(360deg); } }
+.ts-flow-dot { opacity: 0; }
+.ts-active .ts-flow-dot { animation: tsFlow 1.6s ease-in-out infinite; animation-delay: var(--fdelay, 0s); }
+@keyframes tsFlow {
+  0% { opacity: 0; transform: translateX(0); }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(120px); }
+}
+
+/* ─── Stage 5: evaluation metric tiles ─── */
+.ts-metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; width: 100%; }
+.ts-metric-tile {
+  background: rgba(120,150,200,0.06);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  opacity: 0; transform: translateY(8px);
+}
+.ts-active .ts-metric-tile { animation: tsTileIn 0.4s ease both; }
+@keyframes tsTileIn { to { opacity: 1; transform: translateY(0); } }
+.ts-metric-tile .ts-m-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 700; }
+.ts-metric-tile .ts-m-val { font-size: 1.1rem; font-weight: 800; margin-top: 3px; }
+
+/* ─── Stage 6: verdict ─── */
+.ts-verdict-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.ts-verdict-badge {
+  width: 56px; height: 56px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.3rem;
+  opacity: 0; transform: scale(0.5);
+}
+.ts-active .ts-verdict-badge { animation: tsPop 0.5s cubic-bezier(.3,1.4,.5,1) 0.1s forwards; }
+.ts-verdict-badge.ts-winner { background: rgba(69,193,122,0.16); color: var(--good, #45c17a); }
+.ts-verdict-badge.ts-runnerup { background: rgba(107,143,255,0.14); color: var(--accent); }
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .ts-active * { animation-duration: 0.001ms !important; animation-delay: 0s !important; }
+}
+
+@media (max-width: 640px) {
+  .ts-stage { padding: 16px; }
+  .ts-round-row { gap: 8px; }
+}
+/* ══════════════════════════════════════════════════════════════
+   Custom chart tab — per-model X/Y axis picker, multiple charts
+   ══════════════════════════════════════════════════════════════ */
+
+.cc-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 20px;
+}
+
+.cc-preset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border) !important;
+  background: rgba(120,150,200,0.06) !important;
+  font-size: 0.8rem !important;
+  padding: 8px 15px !important;
+}
+.cc-preset-btn::before {
+  content: "";
+  width: 7px; height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  flex-shrink: 0;
+}
+.cc-preset-btn:hover {
+  border-color: rgba(107,143,255,0.45) !important;
+  background: rgba(107,143,255,0.1) !important;
+  color: var(--accent) !important;
+}
+
+.cc-add-btn {
+  border: 1.5px dashed rgba(107,143,255,0.4) !important;
+  background: transparent !important;
+  color: var(--accent) !important;
+  font-size: 0.8rem !important;
+  padding: 8px 15px !important;
+}
+.cc-add-btn:hover { background: rgba(107,143,255,0.08) !important; border-color: rgba(107,143,255,0.65) !important; }
+
+.cc-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 18px;
+}
+
+.cc-chart-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 18px 18px;
+  background: var(--card-strong, rgba(120,150,200,0.045));
+  box-shadow: 0 2px 14px rgba(10,20,50,0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.cc-chart-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  opacity: 0.85;
+}
+.cc-chart-card:hover {
+  box-shadow: 0 10px 30px rgba(10,20,50,0.12);
+  transform: translateY(-2px);
+}
+
+.cc-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cc-card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1;
+}
+
+.cc-card-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cc-card-controls select {
+  font: inherit;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(120,150,200,0.08);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 10px;
+  min-width: 152px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.cc-card-controls select:hover { border-color: rgba(107,143,255,0.4); }
+.cc-card-controls select:focus { outline: none; border-color: rgba(107,143,255,0.55); box-shadow: 0 0 0 3px rgba(107,143,255,0.12); }
+
+.cc-remove-btn {
+  flex-shrink: 0;
+  width: 26px; height: 26px;
+  padding: 0 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.cc-remove-btn:hover { color: #f87191; border-color: rgba(248,113,145,0.4) !important; background: rgba(248,113,145,0.08) !important; }
+
+.cc-canvas-wrap {
+  position: relative;
+  height: 260px;
+  width: 100%;
+  border-radius: 12px;
+  background: rgba(120,150,200,0.035);
+  border: 1px solid rgba(120,150,200,0.1);
+  padding: 10px;
+}
+.cc-canvas-wrap canvas { width: 100% !important; height: 100% !important; }
+
+.cc-chart-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  padding: 0 2px;
+}
+.cc-chart-stats strong { color: var(--text); font-weight: 800; }
+
+.cc-cm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  text-align: center;
+}
+.cc-cm-table th, .cc-cm-table td {
+  border: 1px solid var(--border);
+  padding: 9px 7px;
+}
+.cc-cm-table thead th {
+  font-weight: 800;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: rgba(120,150,200,0.07);
+}
+.cc-cm-table tbody th {
+  font-weight: 800;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: rgba(120,150,200,0.07);
+  text-align: right;
+}
+.cc-cm-table td { font-weight: 800; color: var(--text); transition: transform 0.12s ease; }
+.cc-cm-table td.cc-cm-diag { box-shadow: inset 0 0 0 1.5px rgba(69,193,122,0.45); }
+.cc-cm-caption { font-size: 0.74rem; color: var(--muted); margin: 4px 0 0; text-align: center; }
+
+@media (max-width: 640px) {
+  .cc-charts-grid { grid-template-columns: 1fr; }
+}

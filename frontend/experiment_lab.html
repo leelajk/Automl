@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Experiment Lab — LLM Decision Ablation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&family=Lora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #060d1c;
+  --surface: rgba(10,18,36,0.85);
+  --surface2: rgba(14,24,46,0.95);
+  --glass: rgba(255,255,255,0.03);
+  --border: rgba(110,145,220,0.13);
+  --border-bright: rgba(110,145,220,0.28);
+  --text: #d4e6ff;
+  --text-dim: #8aa4c8;
+  --accent: #5b8df7;
+  --accent-glow: rgba(91,141,247,0.25);
+  --green: #2ec4a0;
+  --green-glow: rgba(46,196,160,0.2);
+  --amber: #f5b942;
+  --red: #f06070;
+  --purple: #9b78f5;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Poppins', sans-serif;
+  --body: 'Lora', serif;
+  --r1: 8px; --r2: 14px; --r3: 20px; --r4: 28px;
+  --sh: 0 20px 60px rgba(0,0,0,0.55);
+}
+html { scroll-behavior: smooth; }
+body { font-family: var(--body); background: var(--bg); color: var(--text); min-height: 100vh; }
+button, input, select, textarea { font: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+.nav {
+  position: sticky; top: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 28px;
+  background: rgba(6,13,28,0.82);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-left { display: flex; align-items: center; gap: 12px; }
+.nav-logo {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--purple), var(--accent));
+  display: grid; place-items: center;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.nav-name { font-family: var(--display); font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; }
+.nav-tag { font-size: 0.68rem; color: var(--text-dim); margin-top: 1px; }
+.nav-sep { width: 1px; height: 26px; background: var(--border); margin: 0 2px; }
+.back-link {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border); color: var(--text-dim);
+  font-size: 0.78rem; font-weight: 600; transition: all 0.15s;
+}
+.back-link:hover { border-color: var(--border-bright); color: var(--text); }
+
+.shell { max-width: 1240px; margin: 0 auto; padding: 28px 24px 80px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r3);
+  padding: 20px;
+  box-shadow: var(--sh);
+}
+.card + .card { margin-top: 16px; }
+.card-title {
+  font-family: var(--display); font-weight: 700; font-size: 0.98rem;
+  display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
+}
+.card-sub { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 14px; line-height: 1.5; }
+
+.chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--glass);
+  font-size: 0.78rem; color: var(--text-dim); transition: all 0.15s;
+}
+.chip:hover { border-color: var(--border-bright); }
+.chip input { accent-color: var(--accent); width: 14px; height: 14px; }
+.chip.checked { border-color: var(--accent); color: var(--text); background: rgba(91,141,247,0.10); }
+
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 0.76rem; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; }
+.field input[type=text], .field input[type=number] {
+  width: 100%; padding: 9px 11px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--glass); color: var(--text);
+  font-family: var(--mono); font-size: 0.85rem;
+}
+.field input[type=text]:focus, .field input[type=number]:focus { outline: none; border-color: var(--accent); }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.toggle-row .hint { font-size: 0.72rem; color: var(--text-dim); }
+.switch { position: relative; width: 38px; height: 21px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute; inset: 0; border-radius: 999px;
+  background: rgba(255,255,255,0.12); border: 1px solid var(--border); transition: 0.2s;
+}
+.slider::before {
+  content: ''; position: absolute; width: 15px; height: 15px; left: 2px; top: 2px;
+  border-radius: 50%; background: #fff; transition: 0.2s;
+}
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(17px); }
+
+.upload-zone {
+  border: 1.5px dashed var(--border-bright); border-radius: var(--r2);
+  padding: 18px; text-align: center; font-size: 0.8rem; color: var(--text-dim);
+  cursor: pointer; transition: all 0.15s;
+}
+.upload-zone:hover { border-color: var(--accent); background: rgba(91,141,247,0.05); }
+.upload-zone input { display: none; }
+.file-tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.file-tag {
+  font-size: 0.72rem; font-family: var(--mono); color: var(--text);
+  background: rgba(46,196,160,0.10); border: 1px solid rgba(46,196,160,0.3);
+  padding: 4px 9px; border-radius: 6px;
+}
+
+.run-btn {
+  width: 100%; padding: 13px; border-radius: var(--r2); border: none;
+  background: linear-gradient(135deg, var(--purple), var(--accent));
+  color: #fff; font-weight: 700; font-family: var(--display); font-size: 0.9rem;
+  box-shadow: 0 8px 24px var(--accent-glow); transition: all 0.15s;
+}
+.run-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.cell-count { text-align: center; font-size: 0.74rem; color: var(--text-dim); margin-top: 8px; }
+
+.progress-wrap { margin-bottom: 10px; }
+.progress-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.now-running-chip {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.78rem; color: var(--text); font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%;
+}
+.now-running-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--accent); box-shadow: 0 0 0 0 var(--accent-glow);
+  animation: pulseDot 1.4s ease-in-out infinite;
+}
+@keyframes pulseDot {
+  0%   { box-shadow: 0 0 0 0 rgba(91,141,247,0.55); }
+  70%  { box-shadow: 0 0 0 7px rgba(91,141,247,0); }
+  100% { box-shadow: 0 0 0 0 rgba(91,141,247,0); }
+}
+.timer-eta-wrap { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.run-timer { font-family: var(--mono); font-size: 0.8rem; color: var(--accent); }
+.run-eta { font-size: 0.74rem; color: var(--text-dim); }
+
+.progress-bar-bg {
+  width: 100%; height: 8px; border-radius: 999px; background: rgba(255,255,255,0.06);
+  overflow: hidden; border: 1px solid var(--border); position: relative;
+}
+.progress-bar-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple), var(--accent), var(--green));
+  background-size: 200% 100%;
+  animation: labProgressShimmer 1.8s linear infinite;
+  transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+}
+.progress-bar-fill::after {
+  content: ''; position: absolute; right: -1px; top: 50%; transform: translateY(-50%);
+  width: 10px; height: 10px; border-radius: 50%; background: var(--green);
+  box-shadow: 0 0 8px 2px var(--green-glow);
+}
+@keyframes labProgressShimmer {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
+.progress-label { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--text-dim); margin-top: 6px; margin-bottom: 14px; }
+
+.log-feed {
+  font-family: var(--mono); font-size: 0.76rem;
+  max-height: 190px; overflow-y: auto; padding: 8px 4px;
+  background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: var(--r1);
+  margin-bottom: 16px;
+  display: flex; flex-direction: column; gap: 1px;
+}
+.log-line {
+  display: flex; align-items: flex-start; gap: 9px;
+  padding: 4px 10px; line-height: 1.5; animation: labFadeIn 0.18s ease;
+}
+@keyframes labFadeIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+.log-line .log-time { color: var(--text-dim); flex-shrink: 0; font-size: 0.7rem; margin-top: 1px; }
+.log-line .log-msg { color: var(--text-dim); flex: 1; }
+.log-line.log-cellstart .log-msg { color: var(--purple); font-weight: 700; }
+.log-line.log-step .log-msg { color: var(--accent); font-weight: 600; }
+.log-line.log-success .log-msg { color: var(--green); }
+.log-line.log-error .log-msg { color: var(--red); }
+.log-line.log-warn .log-msg { color: var(--amber); }
+
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.stat-tile {
+  padding: 12px 14px; border-radius: var(--r2); border: 1px solid var(--border); background: var(--glass);
+}
+.stat-tile .stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); margin-bottom: 5px; }
+.stat-tile .stat-value { font-family: var(--display); font-weight: 700; font-size: 1.15rem; color: var(--text); }
+.stat-tile .stat-value.good { color: var(--green); }
+.stat-tile .stat-value.warn { color: var(--amber); }
+
+.results-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r2); }
+table.results { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+table.results th, table.results td {
+  padding: 9px 12px; text-align: left; white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+table.results th {
+  font-family: var(--display); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--text-dim); background: rgba(255,255,255,0.02); position: sticky; top: 0;
+}
+table.results tr:hover td { background: rgba(91,141,247,0.05); }
+.badge { padding: 2px 8px; border-radius: 5px; font-size: 0.68rem; font-weight: 700; }
+.badge.llm { background: rgba(155,120,245,0.15); color: var(--purple); }
+.badge.deterministic { background: rgba(46,196,160,0.15); color: var(--green); }
+.badge.random { background: rgba(245,185,66,0.15); color: var(--amber); }
+.err-cell { color: var(--red); }
+
+.empty-state {
+  text-align: center; padding: 60px 20px; color: var(--text-dim); font-size: 0.85rem;
+}
+
+.download-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 14px; padding: 12px 16px;
+  background: rgba(46,196,160,0.08); border: 1px solid rgba(46,196,160,0.3);
+  border-radius: var(--r2);
+}
+.download-btn {
+  padding: 8px 16px; border-radius: var(--r1); border: none;
+  background: var(--green); color: #05130f; font-weight: 700; font-size: 0.8rem;
+}
+
+.info-box {
+  font-size: 0.76rem; color: var(--text-dim); line-height: 1.6;
+  background: rgba(245,185,66,0.06); border: 1px solid rgba(245,185,66,0.2);
+  border-radius: var(--r1); padding: 10px 12px; margin-bottom: 14px;
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav-left">
+    <div class="nav-logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M9 2v6l-5 9a2 2 0 0 0 1.8 3h12.4a2 2 0 0 0 1.8-3l-5-9V2" stroke="white" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M7 2h10" stroke="white" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="nav-name">Experiment Lab</div>
+      <div class="nav-tag">Multi-dataset LLM decision ablation</div>
+    </div>
+    <div class="nav-sep"></div>
+    <a href="/" class="back-link">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to AutoML
+    </a>
+  </div>
+</nav>
+
+<div class="shell">
+  <div class="grid">
+
+    <!-- ── Config panel ── -->
+    <div>
+      <div class="card">
+        <div class="card-title">📊 Datasets</div>
+        <div class="card-sub">Pick one or more sample datasets and/or upload your own. Every dataset runs through the full matrix below.</div>
+        <div class="chip-list" id="sampleDatasetChips"></div>
+        <div class="upload-zone" id="uploadZone" style="margin-top:12px;">
+          <input type="file" id="fileInput" accept=".csv,.tsv,.json,.xlsx,.xls,.parquet" multiple>
+          + Upload dataset file(s)
+        </div>
+        <div class="file-tag-list" id="fileTagList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🎯 Goal conditions</div>
+        <div class="card-sub">Each ticked condition is passed as the pipeline's <code>user_goal</code> — this is what tests whether the LLM supervisor actually changes its decision based on wording.</div>
+        <div class="chip-list" id="conditionChips"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🧠 Decision modes</div>
+        <div class="card-sub"><b>llm</b> calls the real supervisor model. <b>deterministic</b> and <b>random</b> skip the LLM entirely — run all three to see what the LLM is actually contributing over the heuristic fallback.</div>
+        <div class="chip-list" id="decisionModeChips"></div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label>Repeats per cell</label>
+          <input type="number" id="repeatsInput" value="1" min="1" max="20">
+        </div>
+        <div class="field">
+          <label>Target column override (optional)</label>
+          <input type="text" id="targetColumnInput" placeholder="leave blank to auto-detect per dataset">
+        </div>
+        <div class="field toggle-row" style="margin-bottom:4px;">
+          <div>
+            <label style="margin-bottom:2px;">Quick test (skip tuning)</label>
+            <div class="hint">Fixed hyperparameters instead of RandomizedSearchCV — much faster, use to sanity-check the matrix before a real run.</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="quickTestToggle"><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <button class="run-btn" id="runBtn">Run experiment matrix</button>
+      <div class="cell-count" id="cellCount">Select datasets, conditions, and decision modes above.</div>
+    </div>
+
+    <!-- ── Results panel ── -->
+    <div>
+      <div class="card" id="resultsCard">
+        <div class="card-title">Live results</div>
+        <div class="card-sub" id="resultsSub">Nothing running yet.</div>
+
+        <div id="progressSection" style="display:none;">
+          <div class="progress-head">
+            <div class="now-running-chip"><span class="now-running-dot" id="nowRunningDot"></span><span id="nowRunningLabel">Starting…</span></div>
+            <div class="timer-eta-wrap">
+              <span class="run-timer" id="runTimer">0s</span>
+              <span class="run-eta" id="runEta"></span>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+            <div class="progress-label"><span id="progressText">0 / 0 cells</span><span id="progressPct">0%</span></div>
+          </div>
+          <div class="log-feed" id="logFeed"></div>
+        </div>
+
+        <div id="statSummary" class="stat-grid" style="display:none;"></div>
+
+        <div id="downloadBar" class="download-bar" style="display:none;">
+          <span>✅ All cells finished — full CSV ready.</span>
+          <button class="download-btn" id="downloadBtn">Download CSV</button>
+        </div>
+
+        <div class="results-table-wrap" id="tableWrap">
+          <div class="empty-state" id="emptyState">Results will stream in here as each cell finishes.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = '';
+let sampleDatasets = [];
+let selectedSampleIds = new Set();
+let uploadedFiles = [];
+let conditions = [];
+let selectedConditions = new Set();
+let decisionModes = [];
+let selectedModes = new Set(['llm']);
+let currentJobId = null;
+let evtSource = null;
+let allRows = [];
+let runStartTime = null;
+let runTimerInterval = null;
+
+async function init() {
+  try {
+    const [dsRes, condRes] = await Promise.all([
+      fetch(`${API}/api/sample-datasets`).then(r => r.json()),
+      fetch(`${API}/api/experiment-lab/conditions`).then(r => r.json()),
+    ]);
+    sampleDatasets = (dsRes && dsRes.datasets) || [];
+    conditions = (condRes && condRes.conditions) || [];
+    decisionModes = (condRes && condRes.decision_modes) || ['llm', 'deterministic', 'random'];
+    renderSampleDatasets();
+    renderConditions();
+    renderDecisionModes();
+    updateCellCount();
+  } catch (e) {
+    console.error('Failed to load Experiment Lab config', e);
+  }
+}
+
+function renderSampleDatasets() {
+  const el = document.getElementById('sampleDatasetChips');
+  if (!sampleDatasets.length) {
+    el.innerHTML = '<span style="font-size:0.76rem;color:var(--text-dim);">No sample datasets found on the server — upload your own below.</span>';
+    return;
+  }
+  el.innerHTML = sampleDatasets.map(ds => `
+    <label class="chip" data-id="${ds.id}">
+      <input type="checkbox" value="${ds.id}"> ${ds.name}
+    </label>
+  `).join('');
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) selectedSampleIds.add(cb.value); else selectedSampleIds.delete(cb.value);
+      cb.closest('.chip').classList.toggle('checked', cb.checked);
+      updateCellCount();
+    });
+  });
+}
+
+function renderConditions() {
+  const el = document.getElementById('conditionChips');
+  el.innerHTML = conditions.map(c => `
+    <label class="chip" data-id="${c.id}" title="${(c.goal_text || 'no goal — baseline').replace(/"/g, '&quot;')}">
+      <input type="checkbox" value="${c.id}" checked> ${c.id}
+    </label>
+  `).join('');
+  conditions.forEach(c => selectedConditions.add(c.id));
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    cb.closest('.chip').classList.add('checked');
+    cb.addEventListener('change', () => {
+      if (cb.checked) selectedConditions.add(cb.value); else selectedConditions.delete(cb.value);
+      cb.closest('.chip').classList.toggle('checked', cb.checked);
+      updateCellCount();
+    });
+  });
+}
+
+function renderDecisionModes() {
+  const el = document.getElementById('decisionModeChips');
+  el.innerHTML = decisionModes.map(m => `
+    <label class="chip" data-id="${m}">
+      <input type="checkbox" value="${m}" ${m === 'llm' ? 'checked' : ''}> ${m}
+    </label>
+  `).join('');
+  el.querySelectorAll('input[type=checkbox]').forEach(cb => {
+    if (cb.checked) cb.closest('.chip').classList.add('checked');
+    cb.addEventListener('change', () => {
+      if (cb.checked) selectedModes.add(cb.value); else selectedModes.delete(cb.value);
+      cb.closest('.chip').classList.toggle('checked', cb.checked);
+      updateCellCount();
+    });
+  });
+}
+
+document.getElementById('uploadZone').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  uploadedFiles = uploadedFiles.concat(Array.from(e.target.files));
+  renderFileTags();
+  updateCellCount();
+});
+function renderFileTags() {
+  const el = document.getElementById('fileTagList');
+  el.innerHTML = uploadedFiles.map((f, i) => `<span class="file-tag">${f.name} ✕</span>`).join('');
+  Array.from(el.children).forEach((tag, i) => {
+    tag.addEventListener('click', () => { uploadedFiles.splice(i, 1); renderFileTags(); updateCellCount(); });
+  });
+}
+
+['repeatsInput'].forEach(id => document.getElementById(id).addEventListener('input', updateCellCount));
+
+function totalDatasetCount() { return selectedSampleIds.size + uploadedFiles.length; }
+
+function updateCellCount() {
+  const repeats = parseInt(document.getElementById('repeatsInput').value || '1', 10) || 1;
+  const n = totalDatasetCount() * selectedConditions.size * selectedModes.size * repeats;
+  const countEl = document.getElementById('cellCount');
+  const runBtn = document.getElementById('runBtn');
+  if (n <= 0) {
+    countEl.textContent = 'Select at least one dataset, condition, and decision mode.';
+    runBtn.disabled = true;
+  } else {
+    countEl.textContent = `${totalDatasetCount()} dataset(s) × ${selectedConditions.size} condition(s) × ${selectedModes.size} mode(s) × ${repeats} repeat(s) = ${n} total run(s)`;
+    runBtn.disabled = false;
+  }
+}
+
+document.getElementById('runBtn').addEventListener('click', runExperiment);
+
+async function runExperiment() {
+  if (totalDatasetCount() === 0 || selectedConditions.size === 0 || selectedModes.size === 0) return;
+
+  const runBtn = document.getElementById('runBtn');
+  runBtn.disabled = true;
+  runBtn.textContent = 'Starting…';
+
+  const form = new FormData();
+  uploadedFiles.forEach(f => form.append('files', f));
+  selectedSampleIds.forEach(id => form.append('sample_dataset_ids', id));
+  selectedConditions.forEach(c => form.append('conditions', c));
+  selectedModes.forEach(m => form.append('decision_modes', m));
+  form.append('repeats', document.getElementById('repeatsInput').value || '1');
+  const targetCol = document.getElementById('targetColumnInput').value.trim();
+  if (targetCol) form.append('target_column', targetCol);
+  form.append('enable_hyperparameter_tuning', document.getElementById('quickTestToggle').checked ? 'false' : 'true');
+
+  resetResultsUI();
+  startRunTimer();
+
+  try {
+    const res = await fetch(`${API}/api/experiment-lab/run`, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!data.ok) {
+      alert('Failed to start: ' + (data.error || 'unknown error'));
+      runBtn.disabled = false;
+      runBtn.textContent = 'Run experiment matrix';
+      stopRunTimer();
+      return;
+    }
+    currentJobId = data.job_id;
+    if (data.target_column_warning) logLine(`⚠ ${data.target_column_warning}`, 'log-warn');
+    document.getElementById('progressSection').style.display = 'block';
+    document.getElementById('resultsSub').textContent = `Running ${data.total_cells} cell(s)…`;
+    document.getElementById('emptyState').style.display = 'none';
+    streamJob(currentJobId, data.total_cells);
+  } catch (e) {
+    alert('Failed to start experiment: ' + e.message);
+    runBtn.disabled = false;
+    runBtn.textContent = 'Run experiment matrix';
+    stopRunTimer();
+  }
+}
+
+function resetResultsUI() {
+  document.getElementById('logFeed').innerHTML = '';
+  document.getElementById('progressFill').style.width = '0%';
+  document.getElementById('progressPct').textContent = '0%';
+  document.getElementById('downloadBar').style.display = 'none';
+  document.getElementById('statSummary').style.display = 'none';
+  document.getElementById('statSummary').innerHTML = '';
+  document.getElementById('nowRunningLabel').textContent = 'Starting…';
+  document.getElementById('runEta').textContent = '';
+  allRows = [];
+  const wrap = document.getElementById('tableWrap');
+  wrap.innerHTML = '<div class="empty-state" id="emptyState">Results will stream in here as each cell finishes.</div>';
+}
+
+function startRunTimer() {
+  runStartTime = Date.now();
+  if (runTimerInterval) clearInterval(runTimerInterval);
+  document.getElementById('runTimer').textContent = '0s';
+  runTimerInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - runStartTime) / 1000);
+    document.getElementById('runTimer').textContent = elapsed + 's';
+  }, 1000);
+}
+
+function stopRunTimer() {
+  if (runTimerInterval) { clearInterval(runTimerInterval); runTimerInterval = null; }
+}
+
+function updateEta(pct) {
+  const etaEl = document.getElementById('runEta');
+  if (!runStartTime || pct <= 0.03 || pct >= 1) { etaEl.textContent = pct >= 1 ? '' : ''; return; }
+  const elapsed = (Date.now() - runStartTime) / 1000;
+  const rate = pct / elapsed;
+  const remaining = Math.ceil((1 - pct) / rate);
+  etaEl.textContent = remaining > 2 ? `~${remaining}s left` : 'Almost done…';
+}
+
+// type: '' | 'log-step' | 'log-success' | 'log-error' | 'log-warn' | 'log-cellstart'
+function logLine(text, type) {
+  const feed = document.getElementById('logFeed');
+  const elapsed = runStartTime ? ((Date.now() - runStartTime) / 1000).toFixed(1) + 's' : '0.0s';
+  const div = document.createElement('div');
+  div.className = `log-line ${type || ''}`;
+  div.innerHTML = `<span class="log-time">${elapsed}</span><span class="log-msg"></span>`;
+  div.querySelector('.log-msg').textContent = text;
+  feed.appendChild(div);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function ensureTable() {
+  const wrap = document.getElementById('tableWrap');
+  if (wrap.querySelector('table.results')) return wrap.querySelector('tbody');
+  wrap.innerHTML = `
+    <table class="results">
+      <thead><tr>
+        <th>Dataset</th><th>Condition</th><th>Mode</th><th>Rep</th>
+        <th>Task</th><th>Best model</th><th>Accuracy</th><th>F1</th>
+        <th>Primary metric</th>
+        <th>Sup. latency (s)</th><th>Run (s)</th><th>Errors</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>`;
+  return wrap.querySelector('tbody');
+}
+
+function fmt(v, digits) {
+  if (v === null || v === undefined || v === '') return '—';
+  if (typeof v === 'number' && digits !== undefined) return v.toFixed(digits);
+  return v;
+}
+
+// row.primary_metric_value (from control_experiment.py) is sign-flipped for
+// "lower is better" metrics like rmse/mae so it's comparable across tasks —
+// that's the right thing for stats code, but showing "-0.358" for an rmse in
+// a human-facing table just reads as a typo. Prefer the RAW named field
+// (row.rmse, row.f1, etc. — already computed per-row by
+// _run_once_in_process in control_experiment.py) whenever the primary
+// metric for this row's task is one of the columns that function fills in;
+// only fall back to the normalized primary_metric_value for task types
+// (clustering/dimensionality_reduction/recommendation/association_analysis)
+// that don't have a dedicated named column.
+const _RAW_METRIC_FIELDS = ['accuracy', 'precision', 'recall', 'f1', 'rmse', 'mae', 'r2'];
+function primaryMetricCell(row) {
+  const name = row.primary_metric_name;
+  if (!name) return '—';
+  const hasRawField = _RAW_METRIC_FIELDS.includes(name);
+  const value = hasRawField ? row[name] : row.primary_metric_value;
+  if (value === null || value === undefined || value === '') return '—';
+  const digits = typeof value === 'number' && Math.abs(value) < 10 ? 4 : 2;
+  return `${name}: ${fmt(value, digits)}`;
+}
+
+function appendRow(row) {
+  const tbody = ensureTable();
+  const tr = document.createElement('tr');
+  const modeBadge = `<span class="badge ${row.decision_mode || ''}">${row.decision_mode || '—'}</span>`;
+  tr.innerHTML = `
+    <td>${row.dataset || '—'}</td>
+    <td>${row.condition || '—'}</td>
+    <td>${modeBadge}</td>
+    <td>${fmt(row.repeat_idx)}</td>
+    <td>${row.final_selected_task || '—'}</td>
+    <td>${row.best_model || '—'}</td>
+    <td>${fmt(row.accuracy, 3)}</td>
+    <td>${fmt(row.f1, 3)}</td>
+    <td>${primaryMetricCell(row)}</td>
+    <td>${fmt(row.supervisor_llm_latency_seconds, 2)}</td>
+    <td>${fmt(row.run_seconds, 1)}</td>
+    <td class="err-cell">${row.errors || (row.supervisor_llm_error ? '⚠ ' + row.supervisor_llm_error : '')}</td>
+  `;
+  tbody.appendChild(tr);
+}
+
+function setProgress(pct) {
+  const pctInt = Math.round(pct * 100);
+  document.getElementById('progressFill').style.width = pctInt + '%';
+  document.getElementById('progressPct').textContent = pctInt + '%';
+  updateEta(pct);
+}
+
+function streamJob(jobId, total, since = 0) {
+  if (evtSource) evtSource.close();
+  evtSource = new EventSource(`${API}/api/experiment-lab/stream/${jobId}?since=${since}`);
+  let completed = 0;
+  let seen = since;   // log entries already handled; passed back as ?since= on reconnect
+
+  evtSource.onmessage = (ev) => {
+    const data = JSON.parse(ev.data);
+    if (data.type !== 'done') seen += 1;
+
+    if (data.type === 'cell_start') {
+      document.getElementById('nowRunningLabel').textContent = data.cell_label || data.msg;
+      document.getElementById('progressText').textContent = `${data.cell_index} / ${data.cell_total} cells`;
+      logLine(`▶ ${data.msg}`, 'log-cellstart');
+      if (typeof data.pct === 'number') setProgress(data.pct);
+    } else if (data.type === 'progress') {
+      logLine(data.msg, data.log_type);
+      if (typeof data.pct === 'number') setProgress(data.pct);
+    } else if (data.type === 'row') {
+      completed = data.cell_index + 1;
+      appendRow(data.row);
+      allRows.push(data.row);
+      const pct = total ? completed / total : 1;
+      setProgress(pct);
+      document.getElementById('progressText').textContent = `${completed} / ${total} cells`;
+    } else if (data.type === 'done') {
+      evtSource.close();
+      finishJob(jobId, data.status, data.error);
+    }
+  };
+
+  evtSource.onerror = () => {
+    // Connection dropped (idle-timeout, proxy, network blip — SSE streams
+    // that go quiet for a long stretch, e.g. during a slow tuning trial,
+    // are especially prone to this). Closing kills the browser's native
+    // auto-reconnect, so we own reconnection ourselves: poll status, and
+    // if the job isn't actually done/errored yet, re-open the stream
+    // instead of giving up silently. Without this, one dropped connection
+    // during a quiet stretch permanently freezes the UI even though the
+    // backend keeps working.
+    evtSource.close();
+    const checkAndResume = () => {
+      fetch(`${API}/api/experiment-lab/status/${jobId}`).then(r => r.json()).then(data => {
+        if (data.status === 'done' || data.status === 'error') {
+          finishJob(jobId, data.status);
+        } else {
+          // Still running — the connection just dropped, not the job.
+          // Re-subscribe so live updates keep flowing.
+          streamJob(jobId, total, seen);
+        }
+      }).catch(() => {
+        // Status endpoint itself unreachable — back off and try again
+        // rather than freezing forever.
+        setTimeout(checkAndResume, 3000);
+      });
+    };
+    checkAndResume();
+  };
+}
+
+function finishJob(jobId, status, errorMessage) {
+  stopRunTimer();
+  const runBtn = document.getElementById('runBtn');
+  runBtn.disabled = false;
+  runBtn.textContent = 'Run experiment matrix';
+
+  // 'unknown' means the backend has no record of this job at all — almost
+  // always because the server process restarted (its run state lives only
+  // in in-memory dicts, see _lab_status/_lab_rows in app.py) while this tab
+  // was still open/polling a job from before the restart. That is NOT the
+  // same thing as a batch that actually ran and failed, so it gets its own
+  // branch instead of falling into the generic error message below, which
+  // previously said "Batch stopped with an error" for this case too and
+  // made a perfectly healthy restart look like a crash.
+  if (status === 'unknown') {
+    document.getElementById('nowRunningLabel').textContent = 'Run not found';
+    document.getElementById('runEta').textContent = '';
+    document.getElementById('resultsSub').textContent =
+      'This run is no longer available — the server was likely restarted since it started. Start a new run below.';
+    logLine('Run not found on the server (probably restarted since this run started). Start a new run.', 'log-error');
+    return;
+  }
+
+  document.getElementById('nowRunningLabel').textContent = status === 'done' ? 'Finished' : 'Stopped';
+  document.getElementById('runEta').textContent = '';
+  // Show the actual exception text from the backend (data.error) when we
+  // have one, instead of only the generic "stopped with an error" line —
+  // previously this was silently dropped, so a real crash (e.g. a
+  // UnicodeEncodeError from the CSV writer) looked identical to any other
+  // failure with zero diagnostic info in the UI.
+  const errorSuffix = errorMessage ? ` ${errorMessage}` : ' Check the log above.';
+  document.getElementById('resultsSub').textContent =
+    status === 'done' ? 'All cells finished.' : `Batch stopped with an error —${errorSuffix}`;
+  logLine(
+    status === 'done' ? 'All cells finished.' : `Batch stopped with an error.${errorMessage ? ' ' + errorMessage : ''}`,
+    status === 'done' ? 'log-success' : 'log-error'
+  );
+  if (status === 'done') {
+    document.getElementById('downloadBar').style.display = 'flex';
+    renderStatSummary();
+  }
+}
+
+function renderStatSummary() {
+  const el = document.getElementById('statSummary');
+  if (!allRows.length) { el.style.display = 'none'; return; }
+
+  const errored = allRows.filter(r => r.errors).length;
+  const nums = (key) => allRows.map(r => r[key]).filter(v => typeof v === 'number');
+  const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+
+  const avgAcc = avg(nums('accuracy'));
+  const avgF1 = avg(nums('f1'));
+  const avgRunSecs = avg(nums('run_seconds'));
+  const llmRows = allRows.filter(r => r.decision_mode === 'llm');
+  const avgLlmLatency = avg(llmRows.map(r => r.supervisor_llm_latency_seconds).filter(v => typeof v === 'number'));
+  const alignedShift = allRows.filter(r => r.recommendation_differs_from_best === true).length;
+
+  const tiles = [
+    { label: 'Total cells', value: allRows.length },
+    { label: 'Avg accuracy', value: avgAcc != null ? avgAcc.toFixed(3) : '—' },
+    { label: 'Avg F1', value: avgF1 != null ? avgF1.toFixed(3) : '—' },
+    { label: 'Avg run time', value: avgRunSecs != null ? avgRunSecs.toFixed(1) + 's' : '—' },
+    { label: 'Avg LLM latency', value: avgLlmLatency != null ? avgLlmLatency.toFixed(2) + 's' : '—' },
+    { label: 'Goal-shifted picks', value: alignedShift },
+    { label: 'Cells with errors', value: errored, cls: errored ? 'warn' : 'good' },
+  ];
+
+  el.innerHTML = tiles.map(t => `
+    <div class="stat-tile">
+      <div class="stat-label">${t.label}</div>
+      <div class="stat-value ${t.cls || ''}">${t.value}</div>
+    </div>
+  `).join('');
+  el.style.display = 'grid';
+}
+
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  if (!currentJobId) return;
+  window.location.href = `${API}/api/experiment-lab/download/${currentJobId}`;
+});
+
+init();
+</script>
+</body>
+</html>

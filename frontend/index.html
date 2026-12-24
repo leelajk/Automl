@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unified AutoML Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Lora:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/training_story.css" />
+  <style>
+    /* ── Dataset Studio nav item ── */
+    .sb-nav-item--studio {
+      cursor: pointer;
+      position: relative;
+    }
+    .sb-nav-item--studio:hover {
+      background: rgba(107,143,255,0.10) !important;
+      border-color: rgba(107,143,255,0.25) !important;
+    }
+    .sb-nav-item--studio::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 4px; bottom: 4px;
+      width: 3px;
+      border-radius: 0 2px 2px 0;
+      background: linear-gradient(180deg, var(--accent), var(--good));
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .sb-nav-item--studio:hover::before { opacity: 1; }
+
+    /* ── Preprocessing Pipeline Trace ── */
+    .prep-pipeline-meta {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+      padding: 14px 20px; margin-bottom: 16px;
+      background: rgba(107,143,255,0.05);
+      border: 1px solid rgba(107,143,255,0.14);
+      border-radius: 12px; font-size: 0.82rem;
+    }
+    .prep-pipeline-meta-item { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+    .prep-pipeline-meta-item strong { color: var(--text); }
+    .prep-pipeline-meta-sep { width: 1px; height: 14px; background: var(--border); }
+
+    .prep-trace-list { display: flex; flex-direction: column; gap: 0; }
+
+    .prep-trace-item {
+      display: flex; align-items: flex-start; gap: 0;
+      position: relative;
+    }
+    .prep-trace-left {
+      display: flex; flex-direction: column; align-items: center;
+      width: 44px; flex-shrink: 0;
+    }
+    .prep-trace-bubble {
+      width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; z-index: 1; position: relative;
+      border: 2px solid transparent;
+      transition: transform 0.2s;
+    }
+    .prep-trace-bubble.status-done { background: rgba(45,212,160,0.12); border-color: rgba(45,212,160,0.35); }
+    .prep-trace-bubble.status-skipped { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.1); opacity: 0.55; }
+    .prep-trace-bubble.status-nothing-needed { background: rgba(45,212,160,0.07); border-color: rgba(45,212,160,0.2); opacity: 0.75; }
+
+    .prep-trace-connector {
+      width: 2px; flex: 1; min-height: 20px;
+      background: linear-gradient(to bottom, rgba(107,143,255,0.2), rgba(107,143,255,0.06));
+    }
+    .prep-trace-item:last-child .prep-trace-connector { display: none; }
+
+    .prep-trace-body {
+      flex: 1; padding: 4px 0 20px 14px;
+    }
+    .prep-trace-header { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .prep-trace-title { font-weight: 700; font-size: 0.88rem; color: var(--text); }
+    .prep-trace-badge {
+      font-size: 0.62rem; font-weight: 700; padding: 2px 7px; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .prep-trace-badge.status-done { background: rgba(45,212,160,0.15); color: #2dd4a0; }
+    .prep-trace-badge.status-skipped { background: rgba(255,255,255,0.06); color: var(--muted); }
+    .prep-trace-badge.status-nothing-needed { background: rgba(45,212,160,0.08); color: #2dd4a0; }
+    .prep-trace-outcome { font-size: 0.84rem; color: var(--text); margin-bottom: 4px; line-height: 1.5; }
+    .prep-trace-detail { font-size: 0.76rem; color: var(--muted); line-height: 1.5; }
+    .prep-trace-time { font-size: 0.68rem; color: var(--muted); margin-top: 4px; opacity: 0.6; }
+  </style>
+</head>
+<body>
+<!-- ─── Particle Canvas Background ─── -->
+<canvas id="appParticleCanvas" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;"></canvas>
+
+  <!-- ─── Onboarding Overlay ─── -->
+  <div id="onboardingOverlay" class="onboarding-overlay hidden">
+    <div class="onboarding-card">
+      <div class="onboarding-steps">
+        <div class="ob-step active" id="ob0">
+          <div class="ob-icon"></div>
+          <h2>Welcome to Unified AutoML</h2>
+          <p>Train ML models on any dataset — no code required. Let the LLM supervisor handle everything.</p>
+        </div>
+        <div class="ob-step" id="ob1">
+          <div class="ob-icon"></div>
+          <h2>Step 1 — Upload your dataset</h2>
+          <p>Drop a CSV, Excel, or JSON file. Or try the sample dataset to explore the platform instantly.</p>
+        </div>
+        <div class="ob-step" id="ob2">
+          <div class="ob-icon"></div>
+          <h2>Step 2 — Train</h2>
+          <p>Click <strong>Train pipeline</strong>. Watch live logs stream as models are evaluated and compared.</p>
+        </div>
+        <div class="ob-step" id="ob3">
+          <div class="ob-icon"></div>
+          <h2>Step 3 — Predict & Export</h2>
+          <p>Use the Playground to test predictions instantly, or download the trained pipeline.</p>
+        </div>
+      </div>
+      <div class="ob-dots" id="obDots"></div>
+      <div class="ob-actions">
+        <button id="obPrev" class="ghost-button" style="visibility:hidden">← Back</button>
+        <button id="obNext" class="primary-button">Next →</button>
+      </div>
+      <button id="obSkip" class="ghost-button small" style="margin-top:8px;align-self:center">Skip intro</button>
+    </div>
+  </div>
+
+  <!-- ─── Column Distribution Modal ─── -->
+  <div id="colDistModal" class="modal-overlay hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="colDistModalTitle">Column Distribution</h3>
+        <button id="colDistModalClose" class="ghost-button small">✕</button>
+      </div>
+      <div id="colDistStats" class="col-dist-stats"></div>
+      <div id="colDistChart" class="col-dist-chart-wrap"></div>
+    </div>
+  </div>
+
+  <!-- Note: the SHAP explanation modal (#shapModal) is injected by
+       script.js's injectFeatureUI() at runtime, not defined statically
+       here — a static copy used to live in this spot too, which created
+       a duplicate id="shapModal" in the DOM (getElementById always
+       resolved to this dead copy, so the real modal's content never
+       showed). -->
+
+  <!-- ─── Cleaning Diff Modal ─── -->
+  <div id="cleaningModal" class="modal-overlay hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>Data Cleaning Log — What was auto-cleaned?</h3>
+        <button id="cleaningModalClose" class="ghost-button small">✕</button>
+      </div>
+      <div id="cleaningContent" class="cleaning-diff-wrap"></div>
+    </div>
+  </div>
+
+
+  <div id="renameModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Rename Run</h3>
+        <button id="renameModalClose" class="ghost-button small">✕</button>
+      </div>
+      <p class="modal-sub">Give this run a memorable name so you can find it easily.</p>
+      <label class="field-block">
+        <span>Run name</span>
+        <input id="renameInput" type="text" placeholder="e.g. Churn model v2, Q3 revenue forecast…" maxlength="80" />
+      </label>
+      <div class="action-row" style="margin-top:12px;">
+        <button id="renameConfirmBtn" class="primary-button">Save name</button>
+        <button id="renameModalClose2" class="ghost-button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Dataset Cleaning Studio Modal ─── -->
+  <div id="editDatasetModal" class="modal-overlay hidden">
+    <div class="modal-card modal-xl">
+
+      <!-- Header -->
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span style="font-size:1.3rem"></span>
+          <div>
+            <h3 style="margin:0">Dataset Cleaning Studio</h3>
+            <p class="modal-sub" style="margin:0;font-size:0.78rem">Clean, transform, and edit your dataset before training</p>
+          </div>
+        </div>
+        <button id="editDatasetClose" class="ghost-button small">✕</button>
+      </div>
+
+      <!-- Body: two-column layout -->
+      <div class="dcs-layout">
+
+        <!-- LEFT: Operations panel -->
+        <div class="dcs-ops-panel">
+
+          <!-- Stats bar -->
+          <div class="dcs-stats-bar" id="dcsStatsBar">
+            <span class="dcs-stat"><strong id="dcsRowCount">—</strong> rows</span>
+            <span class="dcs-stat"><strong id="dcsColCount">—</strong> cols</span>
+            <span class="dcs-stat" id="dcsMissingBadge" style="color:var(--warn)"></span>
+            <span class="dcs-stat" id="dcsDupeBadge" style="color:var(--warn)"></span>
+          </div>
+
+          <!-- Op tabs -->
+          <div class="dcs-op-tabs" id="dcsOpTabs">
+            <button class="dcs-op-tab active" data-tab="cell">Edit Cells</button>
+            <button class="dcs-op-tab" data-tab="missing"> Missing Values</button>
+            <button class="dcs-op-tab" data-tab="outliers"> Outliers</button>
+            <button class="dcs-op-tab" data-tab="columns"> Columns</button>
+            <button class="dcs-op-tab" data-tab="transform"> Transform</button>
+            <button class="dcs-op-tab" data-tab="filter">Filter</button>
+          </div>
+
+          <!-- Tab: Edit Cells -->
+          <div class="dcs-tab-pane active" id="dcs-tab-cell">
+            <p class="dcs-hint">Click any cell in the table to edit its value directly. Changed cells are highlighted in blue.</p>
+            <div class="dcs-action-row" style="margin-top:6px">
+              <button class="ghost-button small" id="dcsClearEditsBtn">Clear all edits</button>
+            </div>
+          </div>
+
+          <!-- Tab: Missing Values -->
+          <div class="dcs-tab-pane" id="dcs-tab-missing">
+            <div class="dcs-op-form">
+              <label class="dcs-label" for="dcsImputeCol">Column</label>
+              <select id="dcsImputeCol" class="dcs-select"><option value="">Select column…</option></select>
+              <label class="dcs-label" style="margin-top:10px" for="dcsImputeStrategy">Strategy</label>
+              <select id="dcsImputeStrategy" class="dcs-select">
+                <option value="impute_mean">Fill with Mean</option>
+                <option value="impute_median">Fill with Median</option>
+                <option value="impute_mode">Fill with Mode (most frequent)</option>
+                <option value="impute_constant">Fill with Constant</option>
+                <option value="fill_forward">Forward Fill</option>
+                <option value="fill_backward">Backward Fill</option>
+                <option value="drop_nulls">Drop rows with nulls</option>
+              </select>
+              <div id="dcsImputeConstantWrap" style="display:none;margin-top:8px">
+                <label class="dcs-label" for="dcsImputeConstant">Constant value</label>
+                <input id="dcsImputeConstant" class="dcs-input" type="text" placeholder="e.g. 0 or N/A" />
+              </div>
+              <button class="dcs-apply-btn" id="dcsImputeApplyBtn">Apply</button>
+              <button class="dcs-apply-btn secondary" id="dcsDropAllNullsBtn" style="margin-top:6px">Drop ALL rows with any null</button>
+            </div>
+          </div>
+
+          <!-- Tab: Outliers -->
+          <div class="dcs-tab-pane" id="dcs-tab-outliers">
+            <div class="dcs-op-form">
+              <label class="dcs-label" for="dcsOutlierCol">Column (numeric only)</label>
+              <select id="dcsOutlierCol" class="dcs-select"><option value="">Select column…</option></select>
+              <label class="dcs-label" style="margin-top:10px" for="dcsOutlierMethod">Detection method</label>
+              <select id="dcsOutlierMethod" class="dcs-select">
+                <option value="iqr">IQR (1.5× rule)</option>
+                <option value="zscore">Z-Score (3σ)</option>
+              </select>
+              <label class="dcs-label" style="margin-top:10px" for="dcsOutlierAction">Action</label>
+              <select id="dcsOutlierAction" class="dcs-select">
+                <option value="clip_outliers">Clip to bounds</option>
+                <option value="drop_nulls_after">Replace with NaN then drop</option>
+              </select>
+              <div id="dcsOutlierInfo" class="dcs-info-box" style="display:none"></div>
+              <button class="dcs-apply-btn" id="dcsOutlierApplyBtn">Clip Outliers</button>
+              <button class="ghost-button small" id="dcsOutlierPreviewBtn" style="margin-top:6px;width:100%">Preview outlier count</button>
+            </div>
+          </div>
+
+          <!-- Tab: Columns -->
+          <div class="dcs-tab-pane" id="dcs-tab-columns">
+            <div class="dcs-op-form">
+              <label class="dcs-label" for="dcsDropCol">Drop column</label>
+              <div style="display:flex;gap:6px">
+                <select id="dcsDropCol" class="dcs-select" style="flex:1"><option value="">Select column…</option></select>
+                <button class="dcs-apply-btn" id="dcsDropColBtn" style="margin-top:0;width:auto;padding:8px 14px">Drop</button>
+              </div>
+              <hr class="dcs-divider"/>
+              <label class="dcs-label" for="dcsRenameCol">Rename column</label>
+              <select id="dcsRenameCol" class="dcs-select"><option value="">Select column…</option></select>
+              <input id="dcsRenameNew" class="dcs-input" type="text" placeholder="New name…" style="margin-top:6px" />
+              <button class="dcs-apply-btn" id="dcsRenameColBtn">Rename</button>
+              <hr class="dcs-divider"/>
+              <button class="dcs-apply-btn secondary" id="dcsDropDupesBtn">Remove duplicate rows</button>
+            </div>
+          </div>
+
+          <!-- Tab: Transform -->
+          <div class="dcs-tab-pane" id="dcs-tab-transform">
+            <div class="dcs-op-form">
+              <label class="dcs-label" for="dcsTransformCol">Column</label>
+              <select id="dcsTransformCol" class="dcs-select"><option value="">Select column…</option></select>
+              <label class="dcs-label" style="margin-top:10px" for="dcsTransformOp">Transformation</label>
+              <select id="dcsTransformOp" class="dcs-select">
+                <optgroup label="Normalize (numeric)">
+                  <option value="normalize_minmax">Min-Max Scale → [0, 1]</option>
+                  <option value="normalize_zscore">Z-Score Standardize (μ=0, σ=1)</option>
+                </optgroup>
+                <optgroup label="Type casting">
+                  <option value="cast_numeric">Cast to Numeric</option>
+                  <option value="cast_string">Cast to String</option>
+                </optgroup>
+                <optgroup label="Text">
+                  <option value="strip_whitespace">Strip Whitespace</option>
+                  <option value="to_lowercase">To Lowercase</option>
+                  <option value="to_uppercase">To Uppercase</option>
+                </optgroup>
+              </select>
+              <button class="dcs-apply-btn" id="dcsTransformApplyBtn">Apply Transform</button>
+            </div>
+          </div>
+
+          <!-- Tab: Filter Rows -->
+          <div class="dcs-tab-pane" id="dcs-tab-filter">
+            <div class="dcs-op-form">
+              <label class="dcs-label" for="dcsFilterCol">Column</label>
+              <select id="dcsFilterCol" class="dcs-select"><option value="">Select column…</option></select>
+              <label class="dcs-label" style="margin-top:10px" for="dcsFilterOp">Condition</label>
+              <select id="dcsFilterOp" class="dcs-select">
+                <option value="eq">= Equal to</option>
+                <option value="ne">≠ Not equal to</option>
+                <option value="gt">&gt; Greater than</option>
+                <option value="gte">≥ Greater than or equal</option>
+                <option value="lt">&lt; Less than</option>
+                <option value="lte">≤ Less than or equal</option>
+                <option value="contains">Contains (text)</option>
+                <option value="not_contains">Does not contain</option>
+                <option value="is_null">Is empty / null</option>
+                <option value="not_null">Is not empty</option>
+              </select>
+              <input id="dcsFilterValue" class="dcs-input" type="text" placeholder="Value…" style="margin-top:6px" />
+              <p class="dcs-hint" style="margin-top:6px">Keeps rows matching this condition.</p>
+              <button class="dcs-apply-btn" id="dcsFilterApplyBtn">Apply Filter</button>
+            </div>
+          </div>
+
+          <!-- Operations log -->
+          <div class="dcs-log-wrap">
+            <div class="dcs-log-header">
+              <span>Operations log <span id="dcsOpsCount" class="pill pill-muted" style="font-size:0.65rem;padding:2px 7px">0</span></span>
+              <button class="ghost-button small" id="dcsUndoBtn" disabled><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M4 6H10.5a3.5 3.5 0 013.5 3.5v0A3.5 3.5 0 0110.5 13H6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M6.5 3.5L4 6l2.5 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Undo last</button>
+            </div>
+            <div id="dcsOpsLog" class="dcs-ops-log"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Data preview table -->
+        <div class="dcs-preview-panel">
+          <div class="dcs-preview-header">
+            <span class="dcs-preview-title">Data Preview</span>
+            <span class="pill pill-muted" id="dcsPreviewBadge" style="font-size:0.65rem">showing first 50 rows</span>
+          </div>
+          <!-- Column profile chips -->
+          <div id="dcsColProfiles" class="dcs-col-profiles"></div>
+          <!-- Editable table -->
+          <div id="editDatasetTableWrap" class="edit-dataset-table-wrap"></div>
+        </div>
+
+      </div>
+
+      <!-- Footer -->
+      <div class="dcs-footer">
+        <div class="dcs-footer-info" id="dcsFooterInfo"></div>
+        <div style="display:flex;gap:10px">
+          <button id="cancelDatasetEditsBtn" class="ghost-button">Cancel</button>
+          <button id="saveDatasetEditsBtn" class="primary-button">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style="margin-right:5px"><path d="M3 8l3 3 7-7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Save &amp; use for training
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── Sidebar Toggle Button ─── -->
+  <button id="sbToggleBtn" class="sb-toggle-btn" title="Toggle sidebar" aria-label="Toggle sidebar">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+      <path d="M8 2L4 6L8 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+
+  <div class="app-shell" id="appShell">
+
+    <!-- ─── Sidebar ─── -->
+    <aside class="sidebar" id="appSidebar">
+
+      <!-- Brand / Logo -->
+      <div class="sb-brand">
+        <div class="sb-logo">
+          <svg viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="13" cy="5" r="2.5" fill="white"/>
+            <circle cx="5" cy="18" r="2.5" fill="white"/>
+            <circle cx="21" cy="18" r="2.5" fill="white"/>
+            <circle cx="13" cy="13" r="3" fill="white" opacity="0.9"/>
+            <line x1="13" y1="7.5" x2="13" y2="10" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+            <line x1="11.2" y1="11.5" x2="7" y2="16.5" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+            <line x1="14.8" y1="11.5" x2="19" y2="16.5" stroke="white" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+          </svg>
+        </div>
+        <div class="sb-brand-text">
+          <span class="sb-brand-label">No-code ML Studio</span>
+          <strong class="sb-brand-name">Unified AutoML</strong>
+        </div>
+        <button id="themeToggle" class="sb-theme-btn" title="Toggle theme">
+          <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><path d="M10 2v2M10 16v2M4.22 4.22l1.42 1.42M14.36 14.36l1.42 1.42M2 10h2M16 10h2M4.22 15.78l1.42-1.42M14.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="10" cy="10" r="3" stroke="currentColor" stroke-width="1.5"/></svg>
+        </button>
+      </div>
+
+      <!-- System Status Pill -->
+      <div class="sb-status-bar">
+        <span class="sb-status-dot" id="sbStatusDot"></span>
+        <span class="sb-status-label" id="sbStatusLabel">Connecting…</span>
+        <span id="healthBadge" class="sb-status-badge pill pill-muted" style="display:none">—</span>
+        <strong id="healthAppName" style="display:none">—</strong>
+        <strong id="frontendStatus" style="display:none">—</strong>
+      </div>
+
+      <!-- Nav -->
+      <nav class="sb-nav">
+        <span class="sb-nav-label">Workspace</span>
+
+        <!-- Train Model -->
+        <button class="sb-nav-item" data-page="train" data-tooltip="Train Model">
+          <span class="sb-nav-icon">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="7" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="2" y="12" width="7" height="6" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="12" width="7" height="6" rx="2" stroke="currentColor" stroke-width="1.5"/></svg>
+          </span>
+          <span class="sb-nav-text">Train Model</span>
+          <span class="sb-nav-arrow">›</span>
+        </button>
+
+        <!-- Predict — with Single / Batch sub-items -->
+        <button class="sb-nav-item" id="predictParentBtn" data-tooltip="Predictions" data-page="predict">
+          <span class="sb-nav-icon">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2L12.5 7.5H18L13.5 11L15.5 17L10 13.5L4.5 17L6.5 11L2 7.5H7.5L10 2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="sb-nav-text">Predict</span>
+          <span class="sb-nav-arrow">›</span>
+        </button>
+        <div class="sb-nav-sub" id="predictSubNav">
+          <button class="sb-nav-sub-item active" id="navSinglePredict" data-predict-tab="single" data-page="predict">
+            <span class="sb-nav-sub-dot"></span>
+            <span>Single prediction</span>
+          </button>
+          <button class="sb-nav-sub-item" id="navBatchPredict" data-predict-tab="batch" data-page="predict">
+            <span class="sb-nav-sub-dot"></span>
+            <span>Batch prediction</span>
+          </button>
+        </div>
+
+        <!-- Results (appears after first training run) -->
+        <button class="sb-nav-item" data-page="results" data-tooltip="Results" id="navResultsBtn">
+          <span class="sb-nav-icon">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="10" width="3" height="8" rx="1" fill="currentColor" opacity="0.5"/><rect x="7" y="5" width="3" height="13" rx="1" fill="currentColor" opacity="0.75"/><rect x="12" y="2" width="3" height="16" rx="1" fill="currentColor"/><rect x="17" y="7" width="3" height="11" rx="1" fill="currentColor" opacity="0.6"/></svg>
+          </span>
+          <span class="sb-nav-text">Results</span>
+          <span class="sb-nav-arrow">›</span>
+        </button>
+
+        <!-- Downloads / Artifacts -->
+        <button class="sb-nav-item" id="showDownloadsBtn" data-page="downloads" data-tooltip="Downloads">
+          <span class="sb-nav-icon">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M10 2v10M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 16h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="sb-nav-text">Downloads</span>
+          <span id="downloadsBadge" class="sb-nav-badge" style="display:none">0</span>
+        </button>
+
+        <!-- Quick Guide -->
+        <button class="sb-nav-item help-center-btn" id="showOnboardingBtn" data-tooltip="Quick Guide">
+          <span class="sb-nav-icon">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5M10 6.5v.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="sb-nav-text">Quick Guide</span>
+          <span class="sb-nav-arrow">›</span>
+        </button>
+
+        <!-- ─── Dataset Studio separator ─── -->
+        <span class="sb-nav-label" style="margin-top:10px;">Preprocessing</span>
+
+        <!-- Dataset Studio -->
+        <a href="/dataset_studio.html" class="sb-nav-item sb-nav-item--studio" id="navDatasetStudio" data-tooltip="Dataset Studio" style="text-decoration:none;">
+          <span class="sb-nav-icon" style="background:linear-gradient(135deg,rgba(107,143,255,0.2),rgba(45,212,160,0.15));border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+              <rect x="2" y="2" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+              <path d="M2 7h16" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <path d="M6 7v7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+              <circle cx="15" cy="16" r="3" fill="var(--good)" opacity="0.9"/>
+              <path d="M14 16l.8.8 1.5-1.5" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="sb-nav-text" style="font-weight:700;">Dataset Studio</span>
+          <span class="sb-nav-badge" style="display:inline-flex;background:linear-gradient(135deg,var(--accent),var(--good));color:#fff;font-size:0.58rem;padding:2px 6px;border-radius:4px;font-weight:800;letter-spacing:0.04em;">NEW</span>
+        </a>
+
+        <!-- ─── Experiment Lab separator ─── -->
+        <span class="sb-nav-label" style="margin-top:10px;">Research</span>
+
+        <!-- Experiment Lab -->
+        <a href="/experiment_lab.html" class="sb-nav-item sb-nav-item--studio" id="navExperimentLab" data-tooltip="Experiment Lab" style="text-decoration:none;">
+          <span class="sb-nav-icon" style="background:linear-gradient(135deg,rgba(155,120,245,0.2),rgba(107,143,255,0.15));border-radius:8px;">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+              <path d="M8 2v5l-4 8a1.6 1.6 0 0 0 1.4 2.4h9.2A1.6 1.6 0 0 0 16 15L12 7V2" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+              <path d="M6.5 2h7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="sb-nav-text" style="font-weight:700;">Experiment Lab</span>
+        </a>
+      </nav>
+
+      <!-- Dataset Intel (hidden until data uploaded) -->
+      <div class="sb-section" id="datasetIntelCard" style="display:none">
+        <div class="sb-section-header">
+          <span class="sb-section-title">Dataset Intel</span>
+          <span class="pill pill-muted" id="datasetIntelBadge" style="font-size:0.65rem;padding:2px 7px">Analyzing…</span>
+        </div>
+        <div id="datasetIntelContent" class="intel-list"></div>
+      </div>
+
+      <!-- Downloads Panel (hidden until run completes) -->
+      <div class="sb-section" id="sbDownloadsPanel" style="display:none">
+        <div class="sb-section-header">
+          <span class="sb-section-title">Downloads</span>
+          <span class="pill pill-good" style="font-size:0.65rem;padding:2px 7px">Ready</span>
+        </div>
+        <div class="sb-downloads-section" id="sbDownloadsList">
+          <!-- populated by JS -->
+        </div>
+      </div>
+
+      <!-- Recent Runs -->
+      <div class="sb-section sb-section-runs">
+        <div class="sb-section-header">
+          <span class="sb-section-title">Recent Runs</span>
+          <button id="clearRunsBtn" class="sb-clear-btn">Clear</button>
+        </div>
+        <div id="recentRuns" class="run-list">
+          <div class="empty-state">
+            <span class="empty-state-icon"></span>
+            <p>No runs yet. Train a model to see history here.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Spacer pushes footer to bottom -->
+      <div class="sb-spacer"></div>
+
+      <!-- Footer -->
+      <div class="sb-footer">
+        <button id="openSettingsBtn" class="sb-footer-btn">
+          <svg width="15" height="15" viewBox="0 0 20 20" fill="none">
+            <path d="M10 13a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M10 2v1.5M10 16.5V18M18 10h-1.5M3.5 10H2M15.54 4.46l-1.06 1.06M5.52 14.48l-1.06 1.06M15.54 15.54l-1.06-1.06M5.52 5.52L4.46 4.46" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <span>Settings</span>
+        </button>
+        <div class="sb-footer-version">v2.1</div>
+      </div>
+
+    </aside>
+    <!-- ─── Main Content ─── -->
+    <main class="main-content">
+
+      <!-- ══ PAGE: TRAIN (default) ══ -->
+      <div class="spa-page active" id="page-train">
+
+      <!-- Page header -->
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-icon train"></div>
+          <div>
+            <div class="page-breadcrumb"><span>Workspace</span> › Train</div>
+            <h1 class="page-title">Train Model</h1>
+          </div>
+        </div>
+        <span id="trainStatusBadge2" class="pill pill-muted">Idle</span>
+      </div>
+
+      <!-- Wizard: single centered column -->
+      <div class="wizard-column">
+
+        <!-- ── Pipeline status strip ── -->
+        <div class="wizard-pipeline-strip">
+          <div class="wps-step" id="sstep1">
+            <div class="wps-dot"></div>
+            <span class="wps-label">Dataset<br><em id="sstep1Label">Upload a file</em></span>
+          </div>
+          <div class="wps-arrow">→</div>
+          <div class="wps-step" id="sstep2">
+            <div class="wps-dot"></div>
+            <span class="wps-label">Training<br><em id="sstep2Label">Waiting</em></span>
+          </div>
+          <div class="wps-arrow">→</div>
+          <div class="wps-step" id="sstep3">
+            <div class="wps-dot"></div>
+            <span class="wps-label">Best model<br><em id="sstep3Label">Waiting</em></span>
+          </div>
+          <div class="wps-arrow">→</div>
+          <div class="wps-step" id="sstep4">
+            <div class="wps-dot"></div>
+            <span class="wps-label">Insights<br><em id="sstep4Label">Waiting</em></span>
+          </div>
+          <div class="wps-arrow">→</div>
+          <div class="wps-step" id="sstep5">
+            <div class="wps-dot"></div>
+            <span class="wps-label">Export<br><em id="sstep5Label">Waiting</em></span>
+          </div>
+        </div>
+
+        <!-- Legacy 3-step (hidden, kept for script compat) -->
+        <div class="progress-steps" style="display:none">
+          <div class="step-item" id="step1"><div class="step-dot">1</div><div class="step-label"><strong>Upload</strong><span id="step1Label">No file yet</span></div></div>
+          <div class="step-item" id="step2"><div class="step-dot">2</div><div class="step-label"><strong>Train</strong><span id="step2Label">Waiting</span></div></div>
+          <div class="step-item" id="step3"><div class="step-dot">3</div><div class="step-label"><strong>Predict</strong><span id="step3Label">Waiting</span></div></div>
+        </div>
+
+        <!-- ── Step 1: Upload & Configure ── -->
+        <div class="wizard-step-card" id="wizardConfigCard">
+          <div class="wizard-step-header">
+            <div class="wizard-step-number">01</div>
+            <div>
+              <p class="eyebrow">LLM-supervised workflow</p>
+              <h3>Dataset &amp; configuration</h3>
+            </div>
+            <span id="trainStatusBadge" class="pill pill-muted" style="margin-left:auto">Idle</span>
+          </div>
+
+          <!-- Mode Tabs -->
+          <div class="train-workspace-tabs" id="modeToggle" role="tablist" aria-label="Mode toggle" style="margin-bottom:20px;">
+            <button type="button" class="train-mode-tab active" data-mode="auto">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M13 3L8 1L3 3V8c0 3.3 2.5 5.6 5 6.6 2.5-1 5-3.3 5-6.6V3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6 8l2 2 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Auto mode
+            </button>
+            <button type="button" class="train-mode-tab" data-mode="manual">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Manual mode
+            </button>
+          </div>
+          <input type="hidden" id="modeInput" name="mode" value="auto" />
+
+          <form id="trainForm" class="form-stack" enctype="multipart/form-data">
+
+            <!-- Dataset upload -->
+            <label class="field-block">
+              <span>Dataset file</span>
+              <div id="dropZone" class="drop-zone">
+                <input id="datasetFile" name="file" type="file" accept=".csv,.xlsx,.xls,.json,.parquet" />
+                <div>
+                  <span class="drop-zone-icon"></span>
+                  <strong>Drop file here or click to browse</strong>
+                  <p>CSV, Excel, JSON, or Parquet</p>
+                  <small id="selectedFileName">No file selected</small>
+                </div>
+              </div>
+              <div class="sample-dataset-wrap">
+                <button type="button" id="loadSampleBtn" class="ghost-button small"> Try sample dataset</button>
+                <div id="sampleDropdown" class="sample-dropdown hidden"></div>
+              </div>
+            </label>
+
+            <!-- Dataset preview bar (outside label — prevents click opening file picker) -->
+            <div id="datasetPreviewBar" class="dataset-preview-bar" style="display:none">
+              <div class="dataset-preview-info">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="color:var(--accent)"><rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M1 6h14M5 6v8" stroke="currentColor" stroke-width="1.3"/></svg>
+                <span id="datasetPreviewName" style="font-size:0.82rem;font-weight:700;color:var(--text)">—</span>
+                <span id="datasetPreviewRows" class="dataset-preview-chip">— rows</span>
+                <span id="datasetPreviewCols" class="dataset-preview-chip">— cols</span>
+              </div>
+              <button type="button" class="ghost-button small" onclick="document.getElementById('sampleRowsWrap').scrollIntoView({behavior:'smooth'})">Preview ↓</button>
+            </div>
+
+            <!-- Target column -->
+            <label class="field-block">
+              <span>Target column</span>
+              <select id="targetColumnInput" name="target_column">
+                <option value="">Auto-detect (let AI choose)</option>
+              </select>
+            </label>
+
+            <!-- Manual task -->
+            <div id="manualTaskBlock" style="display:none">
+              <label class="field-block">
+                <span>Task type</span>
+                <select id="manualTaskSelect" name="manual_task" disabled>
+                  <option value="">Auto-detect task…</option>
+                </select>
+              </label>
+              <div class="field-block" style="margin-top:10px;">
+                <div class="model-picker-header-row">
+                  <span>Models <span class="field-hint">— pick one or more to compare, or leave all unchecked to auto-select</span></span>
+                  <button type="button" class="model-picker-selectall" id="modelPickerSelectAll">Select all recommended</button>
+                </div>
+                <div id="modelPickerList" class="model-picker-list">
+                  <div class="model-picker-empty">Upload a dataset to see per-model recommendations.</div>
+                </div>
+                <!-- Legacy single-select kept hidden for backward-compat with any code still reading it -->
+                <select id="manualModelSelect" name="manual_model" style="display:none" aria-hidden="true">
+                  <option value="">Auto-select best model</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Hyperparameter Panel -->
+            <div id="hyperparamPanel" class="hyperparam-panel hidden">
+              <div class="hyperparam-header">
+                <label class="field-block" for="hyperparamModelSelect" style="margin:0;">
+                  <span>Hyperparameters</span>
+                </label>
+                <select id="hyperparamModelSelect" style="width:auto;padding:6px 10px;font-size:0.84rem">
+                  <option value="">Select model to tune…</option>
+                  <option value="RandomForestClassifier">Random Forest (Classifier)</option>
+                  <option value="RandomForestRegressor">Random Forest (Regressor)</option>
+                  <option value="GradientBoostingClassifier">Gradient Boosting (Classifier)</option>
+                  <option value="GradientBoostingRegressor">Gradient Boosting (Regressor)</option>
+                  <option value="LogisticRegression">Logistic Regression</option>
+                  <option value="Ridge">Ridge Regression</option>
+                  <option value="Lasso">Lasso</option>
+                  <option value="XGBClassifier">XGBoost (Classifier)</option>
+                  <option value="XGBRegressor">XGBoost (Regressor)</option>
+                  <option value="LGBMClassifier">LightGBM (Classifier)</option>
+                  <option value="SVC">SVC</option>
+                  <option value="SVR">SVR</option>
+                </select>
+              </div>
+              <div id="hyperparamFields" class="hyperparam-fields"></div>
+              <input type="hidden" id="hyperparamJson" name="hyperparams" value="" />
+            </div>
+
+            <!-- Goal input -->
+            <label class="field-block">
+              <span>Your goal <span class="field-hint">— plain English accepted</span></span>
+              <textarea id="userGoalInput" name="user_goal" rows="3"
+                placeholder="e.g. Predict customer churn. Prioritize F1. Ignore the customer_id column."></textarea>
+              <div class="goal-parse-row">
+                <button type="button" id="parseGoalBtn" class="goal-parse-btn">
+                  <svg width="12" height="12" viewBox="0 0 20 20" fill="none">
+                    <path d="M10 2l2.4 6.4H19l-5.5 4 2.1 6.4L10 15l-5.6 3.8 2.1-6.4L1 8.4h6.6L10 2z" fill="currentColor"/>
+                  </svg>
+                  Parse with AI
+                </button>
+                <span id="parseGoalStatus" class="goal-parse-status"></span>
+              </div>
+            </label>
+
+            <!-- Advanced Options -->
+            <button type="button" class="advanced-toggle" id="advancedToggle">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3M8 11v.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              Advanced options
+              <svg class="adv-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <div class="advanced-panel" id="advancedPanel">
+              <div class="grid two-columns" style="margin-top:12px;">
+                <label class="field-block">
+                  <span>Time column hint</span>
+                  <input id="timeColumnInput" name="time_column" type="text" placeholder="Optional time-series hint" />
+                </label>
+                <label class="field-block">
+                  <span>Load existing run</span>
+                  <div class="inline-input-group">
+                    <input id="existingRunId" type="text" placeholder="Paste run_id" />
+                    <button id="loadRunBtn" type="button" class="secondary-button">Load</button>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- Dataset Studio entry banner -->
+            <div id="datasetStudioBanner" style="
+              background: linear-gradient(135deg, rgba(107,143,255,0.10) 0%, rgba(45,212,160,0.08) 100%);
+              border: 1px solid rgba(107,143,255,0.28);
+              border-radius: 16px;
+              padding: 16px 18px;
+              display: flex;
+              align-items: center;
+              gap: 14px;
+              margin-bottom: 4px;
+            ">
+              <div style="width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,rgba(107,143,255,0.22),rgba(45,212,160,0.18));display:grid;place-items:center;flex-shrink:0;">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <rect x="2" y="2" width="16" height="12" rx="2.5" stroke="var(--accent)" stroke-width="1.4"/>
+                  <path d="M2 7h16M6 7v7" stroke="var(--accent)" stroke-width="1.4" stroke-linecap="round"/>
+                  <circle cx="15" cy="16" r="3" fill="var(--good)"/>
+                  <path d="M14 16l.8.8 1.5-1.5" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="font-weight:700;font-size:0.88rem;color:var(--text);margin-bottom:3px;">
+                  Clean your dataset first
+                  <span style="display:inline-flex;align-items:center;background:linear-gradient(135deg,var(--accent),var(--good));color:#fff;font-size:0.58rem;padding:2px 6px;border-radius:4px;font-weight:800;margin-left:6px;vertical-align:middle;">RECOMMENDED</span>
+                </div>
+                <div style="font-size:0.77rem;color:var(--muted);line-height:1.45;">Remove duplicates, fill missing values, encode columns &amp; more — then send the clean file directly here.</div>
+              </div>
+              <a href="/dataset_studio.html" style="
+                display: inline-flex; align-items: center; gap: 6px;
+                padding: 9px 16px;
+                border-radius: 10px;
+                background: linear-gradient(135deg, var(--accent), var(--accent-2));
+                color: #fff; font-size: 0.82rem; font-weight: 700;
+                white-space: nowrap; flex-shrink: 0;
+                box-shadow: 0 4px 14px rgba(107,143,255,0.35);
+                text-decoration: none;
+                transition: opacity 0.15s, transform 0.15s;
+              " onmouseover="this.style.opacity='0.85';this.style.transform='translateY(-1px)'" onmouseout="this.style.opacity='1';this.style.transform='translateY(0)'">
+                Open Studio →
+              </a>
+            </div>
+
+            <div class="train-actions-clean">
+              <button id="trainBtn" type="submit" class="primary-button" style="width:100%;justify-content:center;padding:14px;">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style="margin-right:6px">
+                  <path d="M3 8l3 3 7-7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                Train pipeline
+              </button>
+              <div class="train-actions-secondary">
+                <button id="resetStudioBtn" type="button" class="ghost-button">Reset</button>
+                <button id="showCleaningBtn" type="button" class="ghost-button small" disabled title="View data cleaning log"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M4 4.5h9M4 8h9M4 11.5h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="1.8" cy="4.5" r="0.7" fill="currentColor"/><circle cx="1.8" cy="8" r="0.7" fill="currentColor"/><circle cx="1.8" cy="11.5" r="0.7" fill="currentColor"/></svg></span> Cleaning log</button>
+              </div>
+            </div>
+
+          </form>
+        </div>
+
+        <!-- ── Step 2: Dataset snapshot (appears after upload) ── -->
+        <div id="instantUploadFeedback" class="wizard-step-card instant-upload-card wizard-reveal hidden">
+          <div class="wizard-step-header">
+            <div class="wizard-step-number">02</div>
+            <div>
+              <p class="eyebrow">Instant feedback</p>
+              <h3>Dataset snapshot</h3>
+            </div>
+            <span class="pill pill-good" id="instantFeedbackBadge" style="margin-left:auto">Ready</span>
+          </div>
+          <div class="instant-feedback-grid">
+            <div class="instant-feedback-block">
+              <div class="instant-feedback-label">File</div>
+              <div class="instant-feedback-value" id="instantFileName">—</div>
+            </div>
+            <div class="instant-feedback-block">
+              <div class="instant-feedback-label">Columns</div>
+              <div class="instant-feedback-value" id="instantColumnCount">—</div>
+            </div>
+            <div class="instant-feedback-block">
+              <div class="instant-feedback-label">Detected target</div>
+              <div class="instant-feedback-value accent" id="instantDetectedTarget">—</div>
+            </div>
+            <div class="instant-feedback-block">
+              <div class="instant-feedback-label">Detected task</div>
+              <div class="instant-feedback-value good" id="instantDetectedTask">—</div>
+            </div>
+          </div>
+          <div class="instant-columns-wrap">
+            <div class="instant-feedback-label" style="margin-bottom:8px;">Columns</div>
+            <div id="instantColumnsList" class="instant-columns-list"></div>
+          </div>
+          <div class="instant-preview-wrap">
+            <div class="instant-feedback-label" style="margin-bottom:8px;">Preview</div>
+            <div id="instantPreviewTable" class="table-scroll"></div>
+          </div>
+          <div class="instant-next-step" id="instantNextStepBar">
+            <span>Next step:</span>
+            <button type="button" class="ghost-button small" id="ctaGoTrain">Train</button>
+            <button type="button" class="ghost-button small" id="ctaGoPredict" disabled>Predict</button>
+            <button type="button" class="ghost-button small" id="ctaGoInsights" disabled>Explore insights</button>
+            <button type="button" class="ghost-button small" id="ctaGoDownload" disabled>Download</button>
+            <button type="button" class="ghost-button small" id="editDatasetBtn" style="margin-left:auto"> Edit dataset</button>
+          </div>
+        </div>
+
+        <!-- ── Step 2b: AI Problem Detection (appears after upload) ── -->
+        <div id="problemDetectionCard" class="wizard-step-card prob-detect-card" style="display:none">
+          <div class="wizard-step-header">
+            <div class="wizard-step-number" style="background:rgba(107,143,255,0.12);border-color:rgba(107,143,255,0.3);color:var(--accent)"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><rect x="2.5" y="5.5" width="11" height="7.5" rx="2" stroke="currentColor" stroke-width="1.2"/><path d="M8 5.5V3M6.3 2h3.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="5.7" cy="9" r="1" fill="currentColor"/><circle cx="10.3" cy="9" r="1" fill="currentColor"/><path d="M6 11.5h4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></span></div>
+            <div>
+              <p class="eyebrow">Pre-training intelligence</p>
+              <h3>AI Dataset Analysis</h3>
+            </div>
+            <span id="probConfidenceBadge" class="pill pill-muted" style="margin-left:auto">Scanning…</span>
+          </div>
+          <span id="probScanningBadge" class="pill pill-warn pulse" style="display:none;margin-bottom:10px;"> Scanning…</span>
+          <div id="probDetectSkeleton" style="display:none" class="prob-skeleton">
+            <div class="skel-line" style="width:60%"></div>
+            <div class="skel-line" style="width:80%"></div>
+            <div class="skel-line" style="width:45%"></div>
+          </div>
+          <div id="probDetectContent"></div>
+        </div>
+
+        <!-- ── Step 3: Live training log (appears on submit) ── -->
+        <div id="trainingLogPanel" class="wizard-step-card training-log-panel wizard-reveal hidden">
+          <div class="wizard-step-header">
+            <div class="wizard-step-number">03</div>
+            <div>
+              <p class="eyebrow">Pipeline execution</p>
+              <h3>s Live training log</h3>
+            </div>
+            <div class="training-timer-wrap" style="margin-left:auto">
+              <span id="trainingTimerLabel" class="training-timer">0s</span>
+              <span id="trainingETA" class="training-eta"></span>
+            </div>
+          </div>
+          <div class="train-progress-outer">
+            <div class="train-progress-inner" id="trainProgressBar" style="width:0%"></div>
+          </div>
+          <div id="trainProgressPct" class="train-progress-pct">0%</div>
+          <div id="trainingLogBody" class="training-log-body"></div>
+          <div id="trainingCompleteCTA" style="display:none" class="training-complete-cta">
+            <div class="training-complete-cta-text">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" fill="rgba(45,212,160,0.15)" stroke="var(--good)" stroke-width="1.3"/><path d="M5 8l2 2 4-4" stroke="var(--good)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Training complete!
+              <span id="trainingCompleteSubtext">Model ready.</span>
+            </div>
+            <button class="training-complete-btn" id="viewResultsBtn">
+              View results
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- ── Step 4: Completion summary (appears after training) ── -->
+        <div class="wizard-step-card wizard-completion-card wizard-reveal" id="wizardCompletionCard" style="display:none">
+          <div class="wizard-step-header">
+            <div class="wizard-step-number done">✓</div>
+            <div>
+              <p class="eyebrow">Pipeline complete</p>
+              <h3 id="runNameHeading">Training finished</h3>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap">
+              <button id="renameRunBtn" class="ghost-button small" disabled title="Rename this run"> Rename</button>
+              <button id="copyRunIdBtn" class="ghost-button small" disabled>Copy ID</button>
+              <button id="shareRunBtn" class="ghost-button small" disabled>Share</button>
+            </div>
+          </div>
+
+          <!-- Hero result row -->
+          <div class="completion-hero-row">
+            <div class="completion-model-block">
+              <div class="completion-model-eyebrow">Best Model</div>
+              <div class="completion-model-name" id="bestModelValue">—</div>
+              <div class="completion-model-meta">
+                <span id="selectedTaskValue" class="pill pill-muted" style="font-size:0.72rem">—</span>
+                <span>→</span>
+                <span id="targetValue" style="font-size:0.82rem;color:var(--muted)">—</span>
+              </div>
+            </div>
+            <div class="completion-score-block">
+              <svg class="completion-gauge-svg" viewBox="0 0 120 70">
+                <defs>
+                  <linearGradient id="compGradient" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="var(--accent)"/>
+                    <stop offset="100%" stop-color="var(--good)"/>
+                  </linearGradient>
+                </defs>
+                <path d="M15 65 A55 55 0 0 1 105 65" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10" stroke-linecap="round"/>
+                <path id="compGaugeArc" d="M15 65 A55 55 0 0 1 105 65" fill="none" stroke="url(#compGradient)" stroke-width="10" stroke-linecap="round" stroke-dasharray="173" stroke-dashoffset="173" style="transition:stroke-dashoffset 1.2s cubic-bezier(0.34,1.1,0.64,1)"/>
+                <text id="compGaugeValue" x="60" y="58" text-anchor="middle" font-size="20" font-weight="800" fill="var(--text)" font-family="'Syne',sans-serif">—</text>
+                <text id="compGaugeMetric" x="60" y="70" text-anchor="middle" font-size="8" fill="var(--muted)" font-family="'DM Sans',sans-serif">—</text>
+              </svg>
+            </div>
+          </div>
+
+          <div class="completion-run-strip">
+            <span class="completion-run-id-label">Run ID</span>
+            <code id="runIdValue" class="completion-run-id">—</code>
+          </div>
+
+          <div id="runSummaryCallouts" class="callout-stack" style="margin-top:12px;"></div>
+
+          <!-- Primary CTAs -->
+          <div class="wizard-completion-cta">
+            <button class="primary-button completion-cta-primary" onclick="window._navigateTo('results')">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style="margin-right:6px"><rect x="2" y="3" width="5" height="5" rx="1" fill="currentColor" opacity="0.7"/><rect x="9" y="3" width="5" height="5" rx="1" fill="currentColor"/><rect x="2" y="10" width="5" height="4" rx="1" fill="currentColor" opacity="0.5"/><rect x="9" y="10" width="5" height="4" rx="1" fill="currentColor" opacity="0.8"/></svg>
+              Open Results &amp; Analysis
+            </button>
+            <button class="secondary-button completion-cta-secondary" onclick="window._navigateTo('predict')">
+              Use model for predictions →
+            </button>
+          </div>
+        </div>
+
+        <!-- Hidden elements kept for JS compatibility -->
+        <div style="display:none">
+          <div id="insightsCard">
+            <span id="insightsBadge"></span>
+            <div id="insightsList"></div>
+            <div id="featureImportanceWrap">
+              <div id="featureImportanceBars"></div>
+            </div>
+          </div>
+          <div id="reasoningCard">
+            <span id="reasoningBadge"></span>
+            <button id="reasoningRefreshBtn"></button>
+            <div id="reasoningLoading"></div>
+            <div id="reasoningList"></div>
+          </div>
+          <div id="datasetQaCard">
+            <div id="qaSuggestions"></div>
+            <input id="qaInput" />
+            <button id="qaAskBtn"></button>
+            <div id="qaHistory"></div>
+          </div>
+          <div id="profileCards"></div>
+          <div id="taskProbabilities"></div>
+          <div id="workflowPath"></div>
+          <p id="pipelineExplanation"></p>
+          <div id="decisionConfidence" class="decision-confidence-row" style="display:none;">
+            <span class="confidence-label">Decision confidence</span>
+            <div class="confidence-bar-wrap"><div class="confidence-bar-fill" id="decisionConfidenceBarFill"></div></div>
+            <div class="confidence-pct" id="decisionConfidencePct">—</div>
+          </div>
+          <p id="decisionConfidenceReason" class="decision-confidence-reason" style="display:none;"></p>
+          <div id="featureImportanceBars2"></div>
+        </div>
+
+      </div><!-- /wizard-column -->
+
+      </div><!-- /page-train -->
+
+      <!-- ══ PAGE: RESULTS (shown after training completes) ══ -->
+      <div class="spa-page" id="page-results">
+
+      <!-- Page header -->
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-icon result"></div>
+          <div>
+            <div class="page-breadcrumb"><span>Workspace</span> › Results</div>
+            <h1 class="page-title">Training Results</h1>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button class="ghost-button small" onclick="window._navigateTo('train')" style="display:flex;align-items:center;gap:5px;">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7 2L3 6L7 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Back to Train
+          </button>
+          <button class="primary-button" onclick="window._navigateTo('predict')" style="display:flex;align-items:center;gap:5px;">
+            Use model
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M6 2l4 4-4 4" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Results tab nav -->
+      <div class="results-tab-nav" id="resultsTabNav">
+        <button class="results-tab active" data-results-tab="overview">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" opacity="0.8"/><rect x="9" y="1" width="6" height="4" rx="1.5" fill="currentColor" opacity="0.4"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="currentColor" opacity="0.4"/><rect x="9" y="7" width="6" height="8" rx="1.5" fill="currentColor" opacity="0.8"/></svg>
+          Overview
+        </button>
+        <button class="results-tab" data-results-tab="evaluation">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M1 12L5 6l3 4 3-6 3 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Evaluation
+        </button>
+        <button class="results-tab" data-results-tab="analysis">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3"/><path d="M8 5v3l2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          Analysis
+        </button>
+        <button class="results-tab" data-results-tab="data">
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1" y="2" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.3"/><path d="M1 6h14M5 6v8" stroke="currentColor" stroke-width="1.3"/></svg>
+          Data
+        </button>
+      </div>
+
+
+      <!-- ── TAB: OVERVIEW ── -->
+      <div class="results-tab-panel active" data-results-panel="overview">
+
+      <!-- Results empty state (shown when no run loaded) -->
+      <div id="resultsEmptyState" class="results-empty">
+        <div class="results-empty-icon"></div>
+        <h3>No training run yet</h3>
+        <p>Train a model first, then come back here to see the leaderboard, evaluation charts, and feature importance.</p>
+        <button class="primary-button" onclick="window._navigateTo('train')">Start training →</button>
+      </div>
+
+      <!-- Run summary -->
+      <section class="card" id="resultsSummarySection" style="margin-bottom:22px;display:none;">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">Run summary</p>
+            <h3 id="runNameHeadingResults">Active run</h3>
+          </div>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-tile"><span>Run ID</span><strong id="runIdValueResults">—</strong></div>
+          <div class="summary-tile"><span>Task</span><strong id="selectedTaskValueResults">—</strong></div>
+          <div class="summary-tile"><span>Target</span><strong id="targetValueResults">—</strong></div>
+          <div class="summary-tile highlight-tile"><span>Best model</span><strong id="bestModelValueResults">—</strong></div>
+        </div>
+      </section>
+
+      <!-- Model Decision Panel -->
+      <section class="card decision-panel-card" style="margin-bottom:22px;display:none;" id="modelComparisonSection">
+
+        <!-- Panel Header -->
+        <div class="card-header" style="margin-bottom:0">
+          <div>
+            <p class="eyebrow">Model comparison</p>
+            <h3>Decision Panel</h3>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <div class="metric-select-wrap">
+              <span class="metric-select-label">Metric:</span>
+              <select id="metricToggle" style="width:auto;padding:8px 12px">
+                <option value="primary">Primary</option>
+                <option value="all">All metrics</option>
+              </select>
+            </div>
+            <select id="leaderboardSortSelect" style="width:auto;padding:8px 12px">
+              <option value="rank">By rank</option>
+              <option value="name">By name</option>
+            </select>
+            <button id="exportLeaderboardBtn" class="ghost-button small" disabled>Export CSV</button>
+            <button id="viewReportBtn" class="ghost-button small" disabled>View Report</button>
+            <button id="fullReportBtn" class="ghost-button small" disabled>Download Full Report</button>
+          </div>
+        </div>
+
+        <!-- ① Hero: Best Model Card -->
+        <div id="bestModelHero" class="best-model-hero hidden">
+          <div class="hero-left">
+            <div class="hero-info">
+              <div class="hero-eyebrow-label">Best Model</div>
+              <div class="hero-model-name" id="heroModelName">—</div>
+              <div class="hero-score-row">
+                <span class="hero-metric-badge" id="heroMetricLabel">Accuracy</span>
+                <span class="hero-score-value" id="heroScoreValue">—</span>
+              </div>
+              <div class="hero-why-tags" id="heroWhyTags"></div>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button class="primary-button hero-use-btn" id="heroUseModelBtn" onclick="window._navigateTo('predict')">Use this model →</button>
+            <button class="ghost-button" id="heroViewDetailsBtn" onclick="document.querySelector('#modelComparisonSection .smart-table-wrap').scrollIntoView({behavior:'smooth'})">View comparison ↓</button>
+          </div>
+        </div>
+
+        <!-- ② Smart Comparison Table -->
+        <div class="smart-table-wrap" id="smartModelTableWrap">
+          <div class="empty-state" style="padding:28px 0">
+            <span class="empty-state-icon"></span>
+            <p>No models trained yet. Train a pipeline to see the decision panel.</p>
+          </div>
+        </div>
+
+        <!-- ③ AI Insight Box -->
+        <div id="aiInsightBox" class="ai-insight-box hidden">
+          <div class="ai-insight-body">
+            <div class="ai-insight-title">Insight</div>
+            <div id="aiInsightText" class="ai-insight-text"></div>
+          </div>
+        </div>
+
+        <!-- Legacy hidden (kept for script.js compatibility) -->
+        <div style="display:none">
+          <table id="leaderboardTable">
+            <thead><tr><th>Rank</th><th>Model</th><th>Task</th><th>Primary metric</th><th>Primary score</th><th>Metrics</th></tr></thead>
+            <tbody><tr><td colspan="6" class="empty-cell">No models trained yet.</td></tr></tbody>
+          </table>
+        </div>
+        <div id="chartWrap" style="display:none;position:relative;">
+          <canvas id="modelChart" height="160"></canvas>
+          <div id="winnerBadge" class="winner-badge hidden" style="display:none"></div>
+        </div>
+        <div id="metricTabsWrap" class="metric-tabs hidden" style="display:none;margin-bottom:12px;"></div>
+
+        <!-- ④ Visual Chart Section -->
+        <div id="visualChartSection" class="visual-chart-section hidden">
+          <div class="visual-chart-header">
+            <div class="visual-chart-title-group">
+              <span class="eyebrow">Visual comparison</span>
+              <h4 id="visualChartTitle">Model Score Comparison</h4>
+            </div>
+            <div class="chart-type-switcher">
+              <button class="chart-type-btn active" id="chartTypeBtnBar" data-chart-type="bar" title="Bar chart">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><rect x="2" y="10" width="4" height="8" rx="1.5" fill="currentColor" opacity="0.5"/><rect x="8" y="5" width="4" height="13" rx="1.5" fill="currentColor" opacity="0.75"/><rect x="14" y="2" width="4" height="16" rx="1.5" fill="currentColor"/></svg>
+                Bar
+              </button>
+              <button class="chart-type-btn" id="chartTypeBtnRadar" data-chart-type="radar" title="Radar / spider chart">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><polygon points="10,2 18,7 18,13 10,18 2,13 2,7" stroke="currentColor" stroke-width="1.5" fill="none"/><polygon points="10,6 14,8.5 14,11.5 10,14 6,11.5 6,8.5" stroke="currentColor" stroke-width="1" fill="currentColor" opacity="0.2"/></svg>
+                Radar
+              </button>
+              <button class="chart-type-btn" id="chartTypeBtnTerrain" data-chart-type="terrain" title="3D Terrain wave chart">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none"><path d="M2 14 Q5 6 8 10 Q11 4 14 8 Q17 2 19 6" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M2 16 Q5 10 8 13 Q11 7 14 11 Q17 5 19 9 L19 18 L2 18 Z" fill="currentColor" opacity="0.25"/></svg>
+                3D
+              </button>
+            </div>
+          </div>
+          <div class="leaderboard-chart-controls" id="lbChartControls">
+            <span style="font-size:0.78rem;color:var(--muted);font-weight:600;">Sort by:</span>
+            <button class="lc-sort-btn active" data-sort="score">Score ↓</button>
+            <button class="lc-sort-btn" data-sort="name">Name A–Z</button>
+            <button class="lc-sort-btn" data-sort="rank">Rank</button>
+          </div>
+          <div class="visual-chart-canvas-wrap" id="visualChartCanvasWrap">
+            <canvas id="visualModelChart"></canvas>
+          </div>
+          <div id="radarChartWrap" style="display:none;" class="radar-chart-wrap">
+            <canvas id="radarModelChart" height="280"></canvas>
+            <div class="radar-legend" id="radarLegend"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto insights + feature importance -->
+      <section class="card" id="insightsCardResults" style="margin-bottom:22px;display:none;">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">Auto insights</p>
+            <h3>What your results mean</h3>
+          </div>
+          <span id="insightsBadgeResults" class="pill pill-good" style="font-size:0.7rem;padding:3px 8px"></span>
+        </div>
+        <div id="insightsListResults" class="insights-list"></div>
+        <div id="featureImportanceWrapResults" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <h4 style="margin:0;font-size:0.88rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Top feature importance</h4>
+            <span class="pill pill-muted" style="font-size:0.72rem">from best model</span>
+          </div>
+          <div id="featureImportanceBarsResults" class="feature-importance-list fi-v2-list"></div>
+        </div>
+      </section>
+
+      </div><!-- /tab overview -->
+
+      <!-- ── TAB: EVALUATION ── -->
+      <div class="results-tab-panel" data-results-panel="evaluation">
+
+      <!-- ML Visualization Layer -->
+      <section class="card ml-viz-section" id="mlVizSection" style="display:none; margin-bottom:22px;">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">ML Evaluation Suite</p>
+            <h3 id="mlVizTitle">Advanced Visualizations</h3>
+          </div>
+          <div class="ml-viz-tab-bar" id="mlVizTabBar">
+            <button class="ml-viz-tab active" data-viz="confusion" title="Confusion Matrix">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.2" fill="currentColor" opacity="0.9"/><rect x="9" y="1" width="6" height="6" rx="1.2" fill="currentColor" opacity="0.3"/><rect x="1" y="9" width="6" height="6" rx="1.2" fill="currentColor" opacity="0.3"/><rect x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor" opacity="0.9"/></svg>
+              Confusion Matrix
+            </button>
+            <button class="ml-viz-tab" data-viz="residual" title="Residual Plot">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="3" cy="12" r="1.4" fill="currentColor"/><circle cx="6" cy="7" r="1.4" fill="currentColor"/><circle cx="9" cy="10" r="1.4" fill="currentColor"/><circle cx="12" cy="4" r="1.4" fill="currentColor"/><line x1="1" y1="8" x2="15" y2="8" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 1.5" opacity="0.5"/></svg>
+              Residual Plot
+            </button>
+            <button class="ml-viz-tab" data-viz="roc" title="ROC Curve">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M1 15 L1 5 Q4 5 6 3 Q8 1 15 1" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M1 15 L15 1" stroke="currentColor" stroke-width="1" stroke-dasharray="2 1.5" opacity="0.35"/></svg>
+              ROC Curve
+            </button>
+            <button class="ml-viz-tab" data-viz="heatmap" title="Feature Correlation Heatmap">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.9"/><rect x="6" y="1" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="11" y="1" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.15"/><rect x="1" y="6" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.4"/><rect x="6" y="6" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.9"/><rect x="11" y="6" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.5"/><rect x="1" y="11" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.15"/><rect x="6" y="11" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.5"/><rect x="11" y="11" width="4" height="4" rx="0.8" fill="currentColor" opacity="0.9"/></svg>
+              Correlation Heatmap
+            </button>
+          </div>
+        </div>
+        <div id="mlVizPanelConfusion" class="ml-viz-panel active">
+          <div class="ml-viz-empty" id="mlVizEmptyConfusion"><div class="ml-viz-empty-icon"></div><p>Train a <strong>classification</strong> model to see the confusion matrix.</p></div>
+          <div id="mlVizConfusionContent" style="display:none"><div class="confusion-wrap"><div id="confusionMatrix" class="confusion-matrix-grid"></div><div id="confusionLegend" class="confusion-legend"></div></div></div>
+        </div>
+        <div id="mlVizPanelResidual" class="ml-viz-panel">
+          <div class="ml-viz-empty" id="mlVizEmptyResidual"><div class="ml-viz-empty-icon"></div><p>Train a <strong>regression</strong> model to see the residual plot.</p></div>
+          <div id="mlVizResidualContent" style="display:none"><canvas id="residualCanvas" height="320" style="width:100%;display:block;"></canvas></div>
+        </div>
+        <div id="mlVizPanelRoc" class="ml-viz-panel">
+          <div class="ml-viz-empty" id="mlVizEmptyRoc"><div class="ml-viz-empty-icon"></div><p>Train a <strong>classification</strong> model to see the ROC curve.</p></div>
+          <div id="mlVizRocContent" style="display:none"><canvas id="rocCanvas" height="320" style="width:100%;display:block;"></canvas></div>
+        </div>
+        <div id="mlVizPanelHeatmap" class="ml-viz-panel">
+          <div class="ml-viz-empty" id="mlVizEmptyHeatmap"><div class="ml-viz-empty-icon"></div><p>Train a model with <strong>numeric features</strong> to see the correlation heatmap.</p></div>
+          <div id="mlVizHeatmapContent" style="display:none"><div id="heatmapGrid" class="heatmap-grid-wrap"></div></div>
+        </div>
+      </section>
+
+      <!-- Legacy Eval Plot (hidden, kept for compatibility) -->
+      <section class="card" id="evalPlotSection" style="margin-bottom:22px; display:none">
+        <div class="card-header">
+          <div><p class="eyebrow">Model evaluation</p><h3 id="evalPlotTitle">Confusion Matrix</h3></div>
+          <span class="pill pill-muted" id="evalPlotBadge">from best model</span>
+        </div>
+        <div id="evalPlotContent">
+          <div class="empty-state"><span class="empty-state-icon"></span><p>Train a model to see the confusion matrix or residual plot.</p></div>
+        </div>
+      </section>
+
+      <!-- Problem detection -->
+      <section class="card prob-detect-card" id="problemDetectionCardResults" style="margin-bottom:22px;display:none;">
+        <div class="card-header">
+          <div><p class="eyebrow">AI pre-analysis</p><h3>Problem detection</h3></div>
+          <span id="probConfidenceBadgeResults" class="pill pill-good">—</span>
+        </div>
+        <div id="probDetectContentResults"></div>
+      </section>
+
+      </div><!-- /tab evaluation -->
+
+      <!-- ── TAB: ANALYSIS ── -->
+      <div class="results-tab-panel" data-results-panel="analysis">
+
+      <!-- Preprocessing Pipeline Trace (from Dataset Studio) -->
+      <section class="card" id="prepPipelineSection" style="margin-bottom:22px;">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">Dataset Preprocessor</p>
+            <h3>Preprocessing Pipeline Trace</h3>
+          </div>
+          <span id="prepPipelineBadge" class="pill pill-muted" style="font-size:0.7rem;padding:3px 8px">—</span>
+        </div>
+        <div id="prepPipelineContent">
+          <div class="empty-state" style="padding:24px 0;">
+            <span class="empty-state-icon"></span>
+            <p>No preprocessing trace found. Use the <strong>Dataset Preprocessor</strong> to clean your data first, then send it here — the full step-by-step trace will appear here.</p>
+            <a href="/dataset_studio.html" class="primary-button" style="margin-top:12px;display:inline-flex;text-decoration:none;">Open Dataset Preprocessor →</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Supervisor reasoning -->
+      <section class="card reasoning-card" id="reasoningCardResults" style="margin-bottom:22px;display:none;">
+        <div class="card-header">
+          <div><p class="eyebrow">Supervisor reasoning</p><h3>Why the system made these choices</h3></div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span class="pill pill-muted" id="reasoningBadgeResults" style="font-size:0.7rem;padding:3px 8px">—</span>
+            <button class="ghost-button small" id="reasoningRefreshBtnResults">Refresh</button>
+          </div>
+        </div>
+        <div id="reasoningLoadingResults" class="reasoning-loading" style="display:none">
+          <div class="reasoning-skeleton"></div>
+          <div class="reasoning-skeleton" style="width:70%"></div>
+          <div class="reasoning-skeleton"></div>
+          <div class="reasoning-skeleton" style="width:55%"></div>
+        </div>
+        <div id="reasoningListResults" class="reasoning-list"></div>
+      </section>
+
+      <!-- Dataset profile + task probabilities -->
+      <section style="margin-bottom:22px;" id="profileSectionResults">
+        <div class="grid two-column-layout top-aligned">
+          <div class="card">
+            <div class="card-header"><div><p class="eyebrow">Dataset profile</p><h3>Key statistics</h3></div></div>
+            <div id="profileCardsResults" class="metric-card-grid">
+              <div class="empty-state" style="grid-column:1/-1"><span class="empty-state-icon"></span><p>Train a model to see dataset profile cards.</p></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div><p class="eyebrow">Supervisor decision</p><h3>Task probabilities</h3></div></div>
+            <div id="taskProbabilitiesResults">
+              <div class="empty-state"><span class="empty-state-icon"></span><p>No supervisor decision yet.</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workflow path -->
+      <section class="card" id="workflowSectionResults" style="margin-bottom:22px;display:none;">
+        <div class="card-header"><div><p class="eyebrow">Execution trace</p><h3>Workflow path</h3></div></div>
+        <div id="workflowPathResults"></div>
+        <div class="pipeline-explanation-block" style="margin-top:14px;">
+          <h4>Pipeline explanation</h4>
+          <p id="pipelineExplanationResults">—</p>
+        </div>
+      </section>
+
+      <!-- Dataset Q&A -->
+      <section class="card qa-card" id="datasetQaCardResults" style="margin-bottom:22px;display:none;">
+        <div class="card-header">
+          <div><p class="eyebrow">Dataset Q&amp;A</p><h3>Ask anything about your data</h3></div>
+          <span class="pill pill-muted" style="font-size:0.7rem;padding:3px 8px">AI</span>
+        </div>
+        <div class="qa-suggestions" id="qaSuggestionsResults">
+          <button class="qa-chip" data-q="Which column is most important?">Which column is most important?</button>
+          <button class="qa-chip" data-q="Is the data imbalanced?">Is the data imbalanced?</button>
+          <button class="qa-chip" data-q="How many missing values are there?">How many missing values?</button>
+          <button class="qa-chip" data-q="What is the correlation between the top features?">Top feature correlations?</button>
+          <button class="qa-chip" data-q="Why did the best model win over the others?">Why did the best model win?</button>
+          <button class="qa-chip" data-q="What are the biggest risks or limitations of this model?">Biggest risks?</button>
+        </div>
+        <div class="qa-input-row">
+          <input type="text" id="qaInputResults" class="qa-input" placeholder="Ask anything about your dataset or model…" autocomplete="off" maxlength="300" />
+          <button class="primary-button qa-ask-btn" id="qaAskBtnResults">Ask</button>
+        </div>
+        <div id="qaHistoryResults" class="qa-history"></div>
+      </section>
+
+      </div><!-- /tab analysis -->
+
+      <!-- ── TAB: DATA ── -->
+      <div class="results-tab-panel" data-results-panel="data">
+
+      <section class="grid two-column-layout top-aligned">
+        <div class="detail-toggle-card">
+          <button type="button" class="detail-toggle-btn" data-detail-target="schemaDetails">
+            <span>▼ Show Schema Explorer</span>
+          </button>
+          <div id="schemaDetails" class="detail-toggle-body hidden">
+            <div class="card">
+              <div class="card-header"><div><p class="eyebrow">Schema explorer</p><h3>Columns and semantic types</h3></div></div>
+              <div id="schemaTableWrap" class="table-shell compact-shell">
+                <table id="schemaTable">
+                  <thead><tr><th>Column</th><th>Type</th><th>Missing</th><th>Unique</th><th>Sample values</th><th>Distribution</th></tr></thead>
+                  <tbody><tr><td colspan="6" class="empty-cell">No schema available yet.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div><p class="eyebrow">Dataset preview</p><h3>Sample rows</h3></div></div>
+          <div id="sampleRowsWrap" class="table-shell compact-shell">
+            <div class="empty-state"><span class="empty-state-icon"></span><p>No sample rows yet.</p></div>
+          </div>
+        </div>
+      </section>
+
+      </div><!-- /tab data -->
+
+      </div><!-- /page-results -->
+
+      <!-- ══ PAGE: PREDICT ══ -->
+      <div class="spa-page" id="page-predict">
+
+      <!-- Page header -->
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-icon predict"></div>
+          <div>
+            <div class="page-breadcrumb"><span>Workspace</span> › Predict</div>
+            <h1 class="page-title">Predictions</h1>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="ghost-button small" onclick="window._navigateTo('results')" style="display:flex;align-items:center;gap:5px;">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7 2L3 6L7 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            View results
+          </button>
+          <button class="ghost-button small" onclick="window._navigateTo('downloads')" style="display:flex;align-items:center;gap:5px;">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 2v6M3 6l3 3 3-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Downloads
+          </button>
+        </div>
+      </div>
+
+      <section id="predictionSection" style="margin-bottom:22px;">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <p class="eyebrow">Prediction playground</p>
+              <h3>Make predictions</h3>
+            </div>
+            <span id="predictionReadyBadge" class="pill pill-muted">No run loaded</span>
+          </div>
+
+          <!-- Prediction type tabs -->
+          <div class="predict-section-tabs">
+            <button class="predict-section-tab active" id="tabSinglePredict" data-predict-tab="single">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.3"/><path d="M2 14c0-3.3 2.7-6 6-6s6 2.7 6 6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Single prediction
+            </button>
+            <button class="predict-section-tab" id="tabBatchPredict" data-predict-tab="batch">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+              Batch prediction
+            </button>
+          </div>
+
+          <!-- Single Prediction Panel -->
+          <div class="predict-tab-panel active" id="panelSinglePredict">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <span style="font-size:0.84rem;color:var(--muted);">Enter feature values below</span>
+              <button type="button" class="fill-sample-btn" id="fillDefaultsBtn" disabled>
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                Fill sample data
+              </button>
+            </div>
+            <div id="generatedFormWrap" class="generated-form">
+              <div class="empty-state">
+                <span class="empty-state-icon"></span>
+                <p>Train or load a run to generate prediction fields.</p>
+              </div>
+            </div>
+            <div class="divider" style="margin:14px 0;"></div>
+            <label class="field-block" style="margin-bottom:12px;">
+              <span>Raw JSON input override</span>
+              <textarea id="predictionJsonInput" rows="4" placeholder='Optional. Example: {"feature_a": 10, "feature_b": "yes"}'></textarea>
+            </label>
+            <div class="action-row">
+              <button id="predictBtn" type="button" class="primary-button" disabled>
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style="margin-right:4px"><path d="M3 8l3 3 7-7" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Predict
+              </button>
+              <button id="shapExplainBtn" type="button" class="ghost-button small" disabled title="Explain this prediction with SHAP"> Explain</button>
+            </div>
+
+            <!-- Upgraded Prediction Result with Circular Gauge -->
+            <div id="confidenceDisplay" class="hidden" style="margin-top:16px;">
+              <!-- Circular gauge replaces the bar -->
+              <div class="pred-gauge-section">
+                <div class="pred-gauge-label">Confidence</div>
+                <svg class="confidence-gauge-svg" width="120" height="70" viewBox="0 0 120 70" style="overflow:visible">
+                  <defs>
+                    <linearGradient id="cgGradient" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#6b8fff"/>
+                      <stop offset="100%" stop-color="#2dd4a0"/>
+                    </linearGradient>
+                  </defs>
+                  <!-- Track -->
+                  <path d="M15 65 A55 55 0 0 1 105 65" fill="none" stroke="rgba(120,150,200,0.12)" stroke-width="10" stroke-linecap="round"/>
+                  <!-- Fill -->
+                  <path id="cgArcFill" d="M15 65 A55 55 0 0 1 105 65" fill="none" stroke="url(#cgGradient)" stroke-width="10" stroke-linecap="round"
+                    stroke-dasharray="173" stroke-dashoffset="173" style="transition:stroke-dashoffset 1s cubic-bezier(0.34,1.1,0.64,1);filter:drop-shadow(0 0 6px rgba(107,143,255,0.5))"/>
+                  <!-- Center value -->
+                  <text id="cgValueText" x="60" y="58" text-anchor="middle" font-size="22" font-weight="800" fill="var(--text)" font-family="'Syne',sans-serif">—</text>
+                  <text x="15" y="76" font-size="9" fill="var(--muted)" font-family="'DM Sans',sans-serif">0%</text>
+                  <text x="105" y="76" text-anchor="end" font-size="9" fill="var(--muted)" font-family="'DM Sans',sans-serif">100%</text>
+                </svg>
+                <!-- hidden compat fields -->
+                <div class="confidence-bar-wrap" style="display:none"><div class="confidence-bar-fill" id="confidenceBarFill"></div></div>
+                <div class="confidence-pct" id="confidencePct" style="display:none">—</div>
+              </div>
+            </div>
+            <div id="predictionResult">
+              <div class="empty-state">
+                <span class="empty-state-icon"></span>
+                <p>Prediction output will appear here.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Batch Prediction Panel -->
+          <div class="predict-tab-panel" id="panelBatchPredict">
+            <p style="font-size:0.88rem;color:var(--muted);margin:0 0 14px;line-height:1.6;">Upload a file with the same columns as your training data. Results will include predictions and confidence scores for every row.</p>
+            <form id="batchPredictForm" class="form-stack">
+              <label class="field-block">
+                <span>Batch file</span>
+                <input id="batchFileInput" type="file" accept=".csv,.xlsx,.xls,.json" />
+              </label>
+              <div class="action-row">
+                <button id="batchPredictBtn" type="submit" class="primary-button" disabled>
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style="margin-right:4px"><path d="M2 4h12M2 8h12M2 12h8" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  Run batch prediction
+                </button>
+              </div>
+            </form>
+            <div id="batchPredictResult" class="empty-state-inline" style="margin-top:10px;font-size:0.86rem;color:var(--muted);">Batch prediction result will appear here.</div>
+          </div>
+
+        </div>
+      </section>
+
+      </div><!-- /page-predict -->
+
+      <!-- ══ PAGE: DOWNLOADS / ARTIFACTS ══ -->
+      <div class="spa-page" id="page-downloads">
+
+      <!-- Page header -->
+      <div class="page-header">
+        <div class="page-header-left">
+          <div class="page-icon dl"></div>
+          <div>
+            <div class="page-breadcrumb"><span>Workspace</span> › Downloads</div>
+            <h1 class="page-title">Artifacts & Downloads</h1>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="ghost-button small" onclick="window._navigateTo('results')" style="display:flex;align-items:center;gap:5px;">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7 2L3 6L7 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            View results
+          </button>
+        </div>
+      </div>
+
+      <!-- Artifacts Section -->
+      <section id="artifactsSection" class="grid two-column-layout top-aligned">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <p class="eyebrow">Artifacts</p>
+              <h3>Download and inspect</h3>
+            </div>
+          </div>
+          <div class="artifact-actions" style="margin-bottom:16px;">
+            <a id="downloadLink" class="primary-button disabled-link" href="#" aria-disabled="true"> Download trained pipeline</a>
+            <button id="openMetadataBtn" type="button" class="secondary-button" disabled>Open metadata</button>
+          </div>
+          <div class="kv-list">
+            <div><span>Metadata endpoint</span><strong id="metadataUrlValue">—</strong></div>
+            <div><span>Artifact endpoint</span><strong id="artifactUrlValue">—</strong></div>
+          </div>
+        </div>
+
+        <div class="detail-toggle-card">
+          <button type="button" class="detail-toggle-btn" data-detail-target="jsonDetails">
+            <span>▼ Show Raw JSON / API Inspector</span>
+          </button>
+          <div id="jsonDetails" class="detail-toggle-body hidden">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <p class="eyebrow">Developer view</p>
+                  <h3>API payload inspector</h3>
+                </div>
+              </div>
+              <details class="json-panel">
+                <summary>Last train response</summary>
+                <pre id="trainResponseJson">{}</pre>
+              </details>
+              <details class="json-panel">
+                <summary>Last metadata payload</summary>
+                <pre id="metadataJson">{}</pre>
+              </details>
+              <details class="json-panel">
+                <summary>Last prediction payload</summary>
+                <pre id="predictResponseJson">{}</pre>
+              </details>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      </div><!-- /page-downloads -->
+
+    </main>
+  </div>
+
+  <!-- ─── Settings Modal ─── -->
+  <div id="settingsModal" class="settings-overlay hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="settings-modal">
+
+      <!-- Modal Header -->
+      <div class="settings-modal-header">
+        <div class="settings-modal-title-row">
+          <div class="settings-header-icon">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M10 13a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M10 2v1.5M10 16.5V18M18 10h-1.5M3.5 10H2M15.54 4.46l-1.06 1.06M5.52 14.48l-1.06 1.06M15.54 15.54l-1.06-1.06M5.52 5.52L4.46 4.46" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="settings-modal-title">Settings</h2>
+            <p class="settings-modal-sub">Workspace preferences & configuration</p>
+          </div>
+        </div>
+        <div class="settings-header-actions">
+          <button id="settingsSaveBtn" class="settings-save-btn">Save changes</button>
+          <button id="closeSettingsBtn" class="settings-close-btn" title="Close">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 1l12 12M13 1L1 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Nav -->
+      <div class="settings-tabs" role="tablist">
+        <button class="settings-tab active" data-tab="general" role="tab">
+          <span class="tab-dot"></span> General
+        </button>
+        <button class="settings-tab" data-tab="appearance" role="tab">
+          <span class="tab-dot"></span> Appearance
+        </button>
+        <button class="settings-tab" data-tab="api" role="tab">
+          <span class="tab-dot"></span> API & Keys
+        </button>
+        <button class="settings-tab settings-tab-danger" data-tab="danger" role="tab">
+          <span class="tab-dot"></span> Danger Zone
+        </button>
+      </div>
+
+      <!-- ─ Tab: General ─ -->
+      <div class="settings-tab-panel active" id="stab-general">
+
+        <div class="settings-section-block">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon"></div>
+            <div>
+              <div class="settings-section-title">Workspace</div>
+              <div class="settings-section-desc">Platform-wide behaviour</div>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-onboarding">Show onboarding on startup</label>
+              <p class="srow-desc">Display the quick guide each time the app loads until dismissed.</p>
+            </div>
+            <label class="stoggle">
+              <input type="checkbox" id="set-onboarding" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-samples">Allow sample datasets <span class="sbadge sbadge-good">recommended</span></label>
+              <p class="srow-desc">Show built-in sample datasets in the dataset picker.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-samples" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-history">Persist run history</label>
+              <p class="srow-desc">Save recent runs in localStorage across page refreshes.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-history" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-maxruns">Max runs to remember</label>
+              <p class="srow-desc">How many past runs are kept in the sidebar history.</p>
+            </div>
+            <select class="sselect" id="set-maxruns">
+              <option value="5">5 runs</option>
+              <option value="10" selected>10 runs</option>
+              <option value="25">25 runs</option>
+              <option value="50">50 runs</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-section-block" style="margin-top:16px">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon"></div>
+            <div>
+              <div class="settings-section-title">LLM Supervisor</div>
+              <div class="settings-section-desc">AI orchestration layer controls</div>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-streaming">Stream supervisor reasoning</label>
+              <p class="srow-desc">Show the LLM's chain-of-thought live in the training log.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-streaming" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-aiinsight">Show AI insight box</label>
+              <p class="srow-desc">Display the model comparison insight after training.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-aiinsight" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-aifab">AI assistant floating button</label>
+              <p class="srow-desc">Show the floating AI chat button in the bottom-left corner.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-aifab" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-llmmodel">Supervisor model</label>
+              <p class="srow-desc">Which LLM is used to orchestrate workflow decisions.</p>
+            </div>
+            <select class="sselect" id="set-llmmodel">
+              <option selected>GPT-4o-mini</option>
+              <option>GPT-4o</option>
+              <option>Claude 3.5 Sonnet</option>
+              <option>Gemini 1.5 Flash</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="settings-section-block" style="margin-top:16px">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon"></div>
+            <div>
+              <div class="settings-section-title">Notifications</div>
+              <div class="settings-section-desc">Toast alerts and in-app messages</div>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-toast-train">Training completed toast</label>
+              <p class="srow-desc">Show a toast notification when a pipeline finishes training.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-toast-train" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-toast-error">Errors and warnings toast</label>
+              <p class="srow-desc">Alert when the backend returns an error or data quality warning.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-toast-error" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-toastdur">Toast duration</label>
+              <p class="srow-desc">How long each notification stays on screen before fading.</p>
+            </div>
+            <select class="sselect" id="set-toastdur">
+              <option value="2000">2 seconds</option>
+              <option value="4200" selected>4 seconds</option>
+              <option value="8000">8 seconds</option>
+              <option value="0">Until dismissed</option>
+            </select>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ─ Tab: Appearance ─ -->
+      <div class="settings-tab-panel" id="stab-appearance">
+
+        <div class="settings-section-block">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon"></div>
+            <div>
+              <div class="settings-section-title">Visual theme</div>
+              <div class="settings-section-desc">Customize the look and feel</div>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <span class="srow-label" id="theme-group-label">Theme</span>
+              <p class="srow-desc">Choose between dark (default) and light mode.</p>
+            </div>
+            <div class="spill-group" role="radiogroup" aria-labelledby="theme-group-label">
+              <label class="spill"><input type="radio" name="stheme" value="dark" checked><span><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M13.5 9.5A5.5 5.5 0 016.5 2.5a5.5 5.5 0 107 7Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span> Dark</span></label>
+              <label class="spill"><input type="radio" name="stheme" value="light"><span><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1v1.5M8 13.5V15M15 8h-1.5M2.5 8H1M12.7 3.3l-1 1M4.3 11.7l-1 1M12.7 12.7l-1-1M4.3 4.3l-1-1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span> Light</span></label>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-animations">Enable animations</label>
+              <p class="srow-desc">Card reveals, step transitions and log entry animations.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-animations" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <span class="srow-label" id="accent-group-label">Accent colour</span>
+              <p class="srow-desc">Primary highlight colour used throughout the interface.</p>
+            </div>
+            <div class="scolor-row" id="accentColors" role="group" aria-labelledby="accent-group-label">
+              <button class="scolor-dot active" style="--dot-color:#6b8fff" data-accent="#6b8fff" title="Blue"></button>
+              <button class="scolor-dot" style="--dot-color:#2dd4a0" data-accent="#2dd4a0" title="Teal"></button>
+              <button class="scolor-dot" style="--dot-color:#f7c35a" data-accent="#f7c35a" title="Amber"></button>
+              <button class="scolor-dot" style="--dot-color:#f87191" data-accent="#f87191" title="Rose"></button>
+              <button class="scolor-dot" style="--dot-color:#a78bfa" data-accent="#a78bfa" title="Violet"></button>
+            </div>
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-compact">Compact sidebar mode</label>
+              <p class="srow-desc">Reduce sidebar card padding for a denser layout.</p>
+            </div>
+            <label class="stoggle">
+              <input type="checkbox" id="set-compact">
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ─ Tab: API & Keys ─ -->
+      <div class="settings-tab-panel" id="stab-api">
+
+        <div class="settings-section-block">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon settings-section-icon-amber"></div>
+            <div>
+              <div class="settings-section-title">API credentials</div>
+              <div class="settings-section-desc">Keys for external LLM services</div>
+            </div>
+          </div>
+
+          <div class="srow srow-col">
+            <div class="srow-info">
+              <label class="srow-label" for="set-oaikey">OpenAI API key</label>
+              <p class="srow-desc">Used by the LLM supervisor when GPT models are selected.</p>
+            </div>
+            <div class="skey-row">
+              <input class="sinput skey-input" type="password" id="set-oaikey" placeholder="sk-proj-••••••••••••••••">
+              <button class="skey-reveal-btn" onclick="toggleSettingsKey('set-oaikey', this)">Reveal</button>
+            </div>
+          </div>
+
+          <div class="srow srow-col">
+            <div class="srow-info">
+              <label class="srow-label" for="set-antkey">Anthropic API key <span class="sbadge sbadge-new">optional</span></label>
+              <p class="srow-desc">Required only if using Claude as the supervisor model.</p>
+            </div>
+            <div class="skey-row">
+              <input class="sinput skey-input" type="password" id="set-antkey" placeholder="sk-ant-••••••••••••••••">
+              <button class="skey-reveal-btn" onclick="toggleSettingsKey('set-antkey', this)">Reveal</button>
+            </div>
+          </div>
+
+          <div class="srow srow-col">
+            <div class="srow-info">
+              <label class="srow-label" for="set-apibase">API base URL <span class="sbadge">optional</span></label>
+              <p class="srow-desc">Override the default endpoint. Leave blank for the standard API.</p>
+            </div>
+            <input class="sinput" type="text" id="set-apibase" placeholder="https://api.openai.com/v1" style="max-width:320px">
+          </div>
+
+          <div class="srow">
+            <div class="srow-info">
+              <label class="srow-label" for="set-proxy">Route through backend proxy</label>
+              <p class="srow-desc">Never expose API keys to the browser — all calls go server-side.</p>
+            </div>
+            <label class="stoggle stoggle-green">
+              <input type="checkbox" id="set-proxy" checked>
+              <span class="stoggle-track"></span>
+            </label>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ─ Tab: Danger Zone ─ -->
+      <div class="settings-tab-panel" id="stab-danger">
+
+        <div class="settings-section-block sdanger-block">
+          <div class="settings-section-hdr">
+            <div class="settings-section-icon settings-section-icon-red"></div>
+            <div>
+              <div class="settings-section-title">Danger zone</div>
+              <div class="settings-section-desc">Irreversible actions — proceed with caution</div>
+            </div>
+          </div>
+
+          <div class="sdanger-row">
+            <div class="srow-info">
+              <div class="srow-label">Clear run history</div>
+              <p class="srow-desc">Permanently delete all saved runs from localStorage.</p>
+            </div>
+            <button class="sdanger-btn" id="settingsClearRunsBtn">Clear history</button>
+          </div>
+
+          <div class="sdanger-row">
+            <div class="srow-info">
+              <div class="srow-label">Reset all settings</div>
+              <p class="srow-desc">Restore every setting on this page back to factory defaults.</p>
+            </div>
+            <button class="sdanger-btn" id="settingsResetBtn">Reset settings</button>
+          </div>
+
+          <div class="sdanger-row">
+            <div class="srow-info">
+              <div class="srow-label">Revoke all API keys</div>
+              <p class="srow-desc">Remove all stored credentials. You will need to re-enter them.</p>
+            </div>
+            <button class="sdanger-btn" id="settingsRevokeKeysBtn">Revoke keys</button>
+          </div>
+
+          <div class="sdanger-row">
+            <div class="srow-info">
+              <div class="srow-label">Reset onboarding guide</div>
+              <p class="srow-desc">Clear the "seen" flag so the intro guide shows on the next page load.</p>
+            </div>
+            <button class="sdanger-btn" id="settingsResetOnboardingBtn">Reset guide</button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Toast Root -->
+  <div id="toastRoot" class="toast-root"></div>
+
+  <!-- AI Assistant FAB -->
+  <!-- ─── AI Assistant ─── -->
+  <div id="aiAssistant">
+    <!-- FAB toggle -->
+    <button id="aiToggleBtn" class="ai-fab" title="AutoML Assistant">
+      <img src="data:image/png;base64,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" alt="AI Assistant" class="ai-fab-robot" />
+    </button>
+
+    <!-- Chat panel -->
+    <div id="aiPanel" class="ai-panel hidden">
+
+      <!-- Header -->
+      <div class="ai-header">
+        <div class="ai-header-left">
+          <div class="ai-header-avatar">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="white" stroke-width="1.8"/><path d="M4 20c0-4 3.58-7 8-7s8 3 8 7" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+          <div>
+            <div class="ai-header-title">AutoML Assistant</div>
+            <div class="ai-header-sub" id="aiStatusLine">Context-aware · Ready</div>
+          </div>
+        </div>
+        <div class="ai-header-actions">
+          <button id="aiClearBtn" class="ai-icon-btn" title="Clear chat">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </button>
+          <button id="aiCloseBtn" class="ai-icon-btn" title="Close">
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none"><path d="M4 16L16 4M4 4l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div id="aiMessages" class="ai-messages">
+        <div class="ai-message bot">
+          <div class="ai-msg-bubble">
+            Hi there! I'm your AutoML assistant. I know your full run context — ask about metrics, models, features, or <strong>upload any file</strong> (CSV, JSON, Excel, text, images, PDFs) and I'll analyse it for you.
+          </div>
+        </div>
+      </div>
+
+      <!-- Chips -->
+      <div class="ai-suggestions" id="aiChips">
+        <button class="ai-chip">Why this model?</button>
+        <button class="ai-chip">Explain RMSE</button>
+        <button class="ai-chip">Improve accuracy?</button>
+      </div>
+
+      <!-- File preview strip (shown when files are attached) -->
+      <div id="aiFileStrip" class="ai-file-strip hidden"></div>
+
+      <!-- Input row -->
+      <div class="ai-input-row">
+        <!-- File attach button -->
+        <label class="ai-attach-btn" title="Attach file">
+          <input type="file" id="aiFileInput" multiple accept="*/*" style="display:none">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66L9.41 17.41a2 2 0 01-2.83-2.83l8.49-8.48" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+        <input id="aiInput" type="text" placeholder="Ask anything or attach a file…" autocomplete="off"/>
+        <button id="aiSendBtn" class="ai-send-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+  <script src="/script.js"></script>
+  <script src="/training_story.js"></script>
+  <script>
+    // ── Wire features into the run-complete lifecycle ──────────────────────────
+    // We poll for window._currentRunId being set by script.js after training,
+    // then trigger eval plot, enable buttons, etc.
+    // ── Sync new sidebar status dot with healthBadge ──────────────────
+    (function syncSbStatus() {
+      const dot = document.getElementById('sbStatusDot');
+      const label = document.getElementById('sbStatusLabel');
+      const badge = document.getElementById('healthBadge');
+      if (!dot || !badge) return;
+      const observer = new MutationObserver(() => {
+        const cls = badge.className;
+        const txt = badge.textContent.trim();
+        if (cls.includes('pill-good')) {
+          dot.className = 'sb-status-dot online';
+          if (label) label.textContent = 'System online';
+        } else if (cls.includes('pill-bad')) {
+          dot.className = 'sb-status-dot error';
+          if (label) label.textContent = 'Connection error';
+        } else {
+          dot.className = 'sb-status-dot';
+          if (label) label.textContent = txt || 'Connecting…';
+        }
+      });
+      observer.observe(badge, { attributes: true, childList: true, characterData: true, subtree: true });
+    })();
+
+    (function wireFeatures() {
+      let lastRunId = null;
+      setInterval(() => {
+        const runId = window._currentRunId;
+        if (!runId || runId === lastRunId) return;
+        lastRunId = runId;
+
+        // Enable feature buttons
+        if (window._features) {
+          window._features.loadEvalPlot(runId);
+          window._features.enableShapBtn();
+          window._features.enableCleaningBtn();
+        }
+
+        // Annotate schema table rows with data-col for distribution observer
+        setTimeout(() => {
+          document.querySelectorAll('#schemaTable tbody tr').forEach((tr, i) => {
+            const firstCell = tr.querySelector('td:first-child');
+            if (firstCell && !tr.dataset.col) {
+              tr.dataset.col = firstCell.textContent.trim();
+            }
+            // Add dist button in last cell if not present
+            if (!tr.querySelector('.dist-btn') && tr.querySelectorAll('td').length >= 5) {
+              const tds = tr.querySelectorAll('td');
+              const lastTd = tds[tds.length - 1];
+              const col = tr.dataset.col || firstCell?.textContent.trim();
+              if (lastTd && col) {
+                lastTd.innerHTML = `<button class="dist-btn" onclick="window.openColumnDistribution('${runId}','${col.replace(/'/g,"\\'")}')">${window.icon ? window.icon('chart') : ''} View</button>`;
+              }
+            }
+          });
+        }, 1500);
+
+      }, 800);
+    })();
+  </script>
+
+  <!-- ── Preprocessing Pipeline Trace Renderer ── -->
+  <script>
+  (function() {
+    const PIPELINE_LOG_KEY = 'preprocess_pipeline_log_v1';
+
+    function statusLabel(s) {
+      if (s === 'done') return 'Applied';
+      if (s === 'skipped') return 'Skipped';
+      if (s === 'nothing-needed') return 'Nothing to do';
+      return s;
+    }
+
+    function renderPrepPipeline() {
+      const container = document.getElementById('prepPipelineContent');
+      const badge = document.getElementById('prepPipelineBadge');
+      if (!container) return;
+
+      let trace;
+      try {
+        const raw = localStorage.getItem(PIPELINE_LOG_KEY);
+        trace = raw ? JSON.parse(raw) : null;
+      } catch(e) { trace = null; }
+
+      if (!trace || !trace.log || !trace.log.length) {
+        // keep empty state
+        badge && (badge.textContent = 'No trace');
+        return;
+      }
+
+      const doneCount = trace.log.filter(s => s.status === 'done').length;
+      badge && (badge.textContent = `${doneCount} step${doneCount !== 1 ? 's' : ''} applied`);
+      badge && (badge.className = 'pill pill-good');
+
+      let html = `<div class="prep-pipeline-meta">`;
+      html += `<div class="prep-pipeline-meta-item"><strong>${trace.fileName || 'dataset'}</strong></div>`;
+      html += `<div class="prep-pipeline-meta-sep"></div>`;
+      html += `<div class="prep-pipeline-meta-item">Rows: <strong>${(trace.rows||'?').toLocaleString()} → ${(trace.rowsAfter||'?').toLocaleString()}</strong></div>`;
+      html += `<div class="prep-pipeline-meta-sep"></div>`;
+      html += `<div class="prep-pipeline-meta-item">Columns: <strong>${trace.cols||'?'} → ${trace.colsAfter||'?'}</strong></div>`;
+      if (trace.targetCol) {
+        html += `<div class="prep-pipeline-meta-sep"></div>`;
+        html += `<div class="prep-pipeline-meta-item">Target: <strong>${trace.targetCol}</strong> <span style="font-size:0.72rem;opacity:0.7;">(${trace.taskType||'—'})</span></div>`;
+      }
+      if (trace.savedAt) {
+        html += `<div class="prep-pipeline-meta-sep"></div>`;
+        html += `<div class="prep-pipeline-meta-item" style="margin-left:auto;font-size:0.72rem;">Saved: ${trace.savedAt}</div>`;
+      }
+      html += `</div>`;
+
+      html += `<div class="prep-trace-list">`;
+      trace.log.forEach((step, idx) => {
+        const statusClass = `status-${step.status || 'done'}`;
+        html += `
+          <div class="prep-trace-item">
+            <div class="prep-trace-left">
+              <div class="prep-trace-bubble ${statusClass}">${step.icon || '●'}</div>
+              <div class="prep-trace-connector"></div>
+            </div>
+            <div class="prep-trace-body">
+              <div class="prep-trace-header">
+                <div class="prep-trace-title">${step.title || step.stepId}</div>
+                <span class="prep-trace-badge ${statusClass}">${statusLabel(step.status)}</span>
+              </div>
+              <div class="prep-trace-outcome">${step.outcome || ''}</div>
+              ${step.detail ? `<div class="prep-trace-detail">${step.detail}</div>` : ''}
+              ${step.ts ? `<div class="prep-trace-time">${window.icon ? window.icon('clock') : ''} ${step.ts}</div>` : ''}
+            </div>
+          </div>`;
+      });
+      html += `</div>`;
+
+      // "Re-preprocess" link
+      html += `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;">
+        <a href="/dataset_studio.html" style="font-size:0.8rem;color:var(--accent);text-decoration:none;display:inline-flex;align-items:center;gap:5px;">
+          <span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M4 6H10.5a3.5 3.5 0 013.5 3.5v0A3.5 3.5 0 0110.5 13H6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M6.5 3.5L4 6l2.5 2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span> Re-run preprocessing on a new dataset
+        </a>
+        <button onclick="clearPrepPipeline()" style="margin-left:auto;font-size:0.75rem;background:none;border:1px solid var(--border);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer;">
+          Clear trace
+        </button>
+      </div>`;
+
+      container.innerHTML = html;
+    }
+
+    window.clearPrepPipeline = function() {
+      localStorage.removeItem(PIPELINE_LOG_KEY);
+      const container = document.getElementById('prepPipelineContent');
+      const badge = document.getElementById('prepPipelineBadge');
+      if (badge) { badge.textContent = 'No trace'; badge.className = 'pill pill-muted'; }
+      if (container) container.innerHTML = `<div class="empty-state" style="padding:24px 0;">
+        <span class="empty-state-icon"></span>
+        <p>Trace cleared. Use the <strong>Dataset Preprocessor</strong> and send your data here to see the pipeline trace.</p>
+        <a href="/dataset_studio.html" class="primary-button" style="margin-top:12px;display:inline-flex;text-decoration:none;">Open Dataset Preprocessor →</a>
+      </div>`;
+    };
+
+    // Run on page load + when Analysis tab is clicked
+    document.addEventListener('DOMContentLoaded', () => {
+      renderPrepPipeline();
+      document.querySelectorAll('[data-results-tab="analysis"]').forEach(btn => {
+        btn.addEventListener('click', renderPrepPipeline);
+      });
+    });
+  })();
+  </script>
+  <!-- Model Detail — opened when a leaderboard/comparison card is clicked -->
+  <div id="modelDetailOverlay" class="model-detail-overlay hidden"></div>
+</body>
+</html>

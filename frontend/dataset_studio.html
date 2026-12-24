@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dataset Preprocessor — Step by Step</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&family=Lora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #060d1c;
+  --surface: rgba(10,18,36,0.85);
+  --surface2: rgba(14,24,46,0.95);
+  --glass: rgba(255,255,255,0.03);
+  --border: rgba(110,145,220,0.13);
+  --border-bright: rgba(110,145,220,0.28);
+  --text: #d4e6ff;
+  --text-dim: #8aa4c8;
+  --accent: #5b8df7;
+  --accent-glow: rgba(91,141,247,0.25);
+  --green: #2ec4a0;
+  --green-glow: rgba(46,196,160,0.2);
+  --amber: #f5b942;
+  --red: #f06070;
+  --purple: #9b78f5;
+  --mono: 'JetBrains Mono', monospace;
+  --display: 'Poppins', sans-serif;
+  --body: 'Lora', serif;
+  --r1: 8px; --r2: 14px; --r3: 20px; --r4: 28px;
+  --sh: 0 20px 60px rgba(0,0,0,0.55);
+}
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+button, input, select, textarea { font: inherit; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+
+/* ─── Particle canvas ─── */
+#appParticleCanvas {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── Nav ─── */
+.nav {
+  position: sticky; top: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 28px;
+  background: rgba(6,13,28,0.82);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-left { display: flex; align-items: center; gap: 12px; }
+.nav-logo {
+  width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--accent), var(--green));
+  display: grid; place-items: center;
+  box-shadow: 0 4px 16px var(--accent-glow);
+}
+.nav-logo svg { display: block; }
+.nav-name { font-family: var(--display); font-size: 0.95rem; font-weight: 700; letter-spacing: -0.02em; }
+.nav-tag { font-size: 0.68rem; color: var(--text-dim); margin-top: 1px; }
+.nav-sep { width: 1px; height: 26px; background: var(--border); margin: 0 2px; }
+.back-link {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border); color: var(--text-dim);
+  font-size: 0.78rem; font-weight: 600; transition: all 0.15s;
+}
+.back-link:hover { border-color: var(--border-bright); color: var(--text); }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--glass);
+  color: var(--text-dim); display: grid; place-items: center;
+  font-size: 14px; transition: all 0.2s;
+}
+.icon-btn:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ─── Page shell ─── */
+.shell {
+  position: relative; z-index: 1;
+  max-width: 1200px; margin: 0 auto;
+  padding: 36px 24px 100px;
+}
+
+/* ─── Upload zone ─── */
+.upload-zone {
+  border: 2px dashed rgba(91,141,247,0.22);
+  border-radius: var(--r4);
+  padding: 64px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.25s;
+  background: rgba(91,141,247,0.02);
+  position: relative;
+  overflow: hidden;
+}
+.upload-zone::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(91,141,247,0.07), transparent);
+  pointer-events: none;
+}
+.upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(91,141,247,0.06); }
+.upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.uz-icon {
+  width: 64px; height: 64px; border-radius: 18px; margin: 0 auto 22px;
+  background: rgba(91,141,247,0.1); display: grid; place-items: center;
+  font-size: 28px; border: 1px solid rgba(91,141,247,0.2);
+}
+.uz-title { font-family: var(--display); font-size: 1.35rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -0.02em; }
+.uz-sub { font-size: 0.87rem; color: var(--text-dim); margin-bottom: 22px; }
+.uz-formats { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.fmt {
+  padding: 3px 10px; border-radius: 5px; font-size: 0.7rem; font-weight: 700;
+  border: 1px solid var(--border); color: var(--text-dim); font-family: var(--mono);
+  background: var(--glass);
+}
+
+/* ─── Wizard layout ─── */
+.wizard { display: none; gap: 28px; }
+.wizard.visible { display: grid; grid-template-columns: 260px 1fr; }
+
+/* ─── Left sidebar: step tracker ─── */
+.step-tracker {
+  position: sticky; top: 80px; align-self: start;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r3); padding: 20px 0; overflow: hidden;
+  backdrop-filter: blur(20px);
+}
+.st-header { padding: 0 20px 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.st-title { font-family: var(--display); font-size: 0.88rem; font-weight: 700; }
+.st-sub { font-size: 0.7rem; color: var(--text-dim); margin-top: 2px; }
+.st-progress { height: 2px; border-radius: 2px; background: var(--border); margin-top: 12px; }
+.st-progress-fill { height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.5s ease; }
+
+.step-list { padding: 0 12px; display: flex; flex-direction: column; gap: 2px; }
+.step-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: var(--r1);
+  cursor: pointer; transition: all 0.15s; position: relative;
+}
+.step-item:hover { background: var(--glass); }
+.step-item.active { background: rgba(91,141,247,0.1); }
+.step-item.done { opacity: 0.85; }
+.step-item.locked { opacity: 0.38; pointer-events: none; }
+
+.si-bubble {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  border: 1.5px solid var(--border); color: var(--text-dim);
+  font-family: var(--mono); transition: all 0.25s;
+}
+.step-item.active .si-bubble { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); }
+.step-item.done .si-bubble { border-color: var(--green); background: var(--green-glow); color: var(--green); }
+
+.si-info { flex: 1; min-width: 0; }
+.si-label { font-size: 0.79rem; font-weight: 600; }
+.si-step { font-size: 0.65rem; color: var(--text-dim); margin-top: 1px; }
+
+.si-check { font-size: 13px; color: var(--green); }
+
+/* ─── Right: wizard content ─── */
+.wizard-content { display: flex; flex-direction: column; gap: 20px; }
+
+/* ─── Step card ─── */
+.step-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r3); overflow: hidden;
+  backdrop-filter: blur(20px); box-shadow: var(--sh);
+  display: none;
+  animation: fadeUp 0.35s ease;
+}
+.step-card.visible { display: block; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sc-header {
+  padding: 24px 28px 0;
+  display: flex; align-items: flex-start; gap: 16px;
+}
+.sc-icon {
+  width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 20px;
+}
+.sci-blue   { background: rgba(91,141,247,0.14); border: 1px solid rgba(91,141,247,0.22); }
+.sci-green  { background: rgba(46,196,160,0.12); border: 1px solid rgba(46,196,160,0.2); }
+.sci-amber  { background: rgba(245,185,66,0.12); border: 1px solid rgba(245,185,66,0.2); }
+.sci-purple { background: rgba(155,120,245,0.12); border: 1px solid rgba(155,120,245,0.2); }
+.sci-red    { background: rgba(240,96,112,0.12); border: 1px solid rgba(240,96,112,0.2); }
+
+.sc-meta { flex: 1; }
+.sc-step-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 5px; }
+.sc-title { font-family: var(--display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.025em; }
+.sc-desc { font-size: 0.84rem; color: var(--text-dim); margin-top: 5px; line-height: 1.55; }
+
+/* insight callout */
+.insight-box {
+  margin: 20px 28px 0;
+  padding: 14px 16px; border-radius: var(--r2);
+  border: 1px solid rgba(91,141,247,0.2); background: rgba(91,141,247,0.06);
+  font-size: 0.82rem; line-height: 1.55; color: var(--text-dim);
+  display: flex; gap: 10px; align-items: flex-start;
+}
+.insight-box.green { border-color: rgba(46,196,160,0.2); background: rgba(46,196,160,0.05); }
+.insight-box.amber { border-color: rgba(245,185,66,0.2); background: rgba(245,185,66,0.05); }
+.insight-box.red   { border-color: rgba(240,96,112,0.2); background: rgba(240,96,112,0.05); }
+.ib-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+.ib-text strong { color: var(--text); display: block; margin-bottom: 3px; }
+
+/* option grid */
+.option-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px; padding: 20px 28px 0;
+}
+.option-grid.single-col { grid-template-columns: 1fr; }
+.option-grid.two-col { grid-template-columns: 1fr 1fr; }
+
+.opt-card {
+  padding: 16px 18px; border-radius: var(--r2);
+  border: 1.5px solid var(--border); background: var(--glass);
+  cursor: pointer; transition: all 0.18s; position: relative;
+  text-align: left;
+}
+.opt-card:hover { border-color: var(--border-bright); transform: translateY(-1px); }
+.opt-card.selected { border-color: var(--accent); background: rgba(91,141,247,0.08); }
+.opt-card.selected::before {
+  content: '✓'; position: absolute; top: 12px; right: 14px;
+  font-size: 11px; font-weight: 800; color: var(--accent);
+}
+.opt-card.recommended { border-color: rgba(46,196,160,0.4); }
+.opt-card.recommended::after {
+  content: 'Recommended';
+  position: absolute; top: -1px; right: 12px;
+  font-size: 0.58rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase;
+  background: var(--green); color: #000; padding: 2px 6px; border-radius: 0 0 5px 5px;
+}
+.oc-label { font-weight: 700; font-size: 0.85rem; margin-bottom: 4px; }
+.oc-sub { font-size: 0.75rem; color: var(--text-dim); line-height: 1.45; }
+.oc-tag {
+  display: inline-block; margin-top: 8px; padding: 2px 7px;
+  border-radius: 4px; font-size: 0.62rem; font-weight: 700;
+  background: rgba(91,141,247,0.14); color: var(--accent);
+}
+
+/* column selector */
+.col-selector-wrap { padding: 0 28px; margin-top: 20px; }
+.col-selector-label { font-size: 0.72rem; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 10px; }
+.col-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.col-chip {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 13px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--glass);
+  font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: all 0.15s;
+}
+.col-chip:hover { border-color: var(--border-bright); }
+.col-chip.selected { border-color: var(--accent); background: rgba(91,141,247,0.1); color: var(--accent); }
+.col-chip.issue { border-color: rgba(245,185,66,0.4); }
+.col-chip.issue.selected { border-color: var(--amber); background: rgba(245,185,66,0.1); color: var(--amber); }
+.cc-dtype { font-size: 0.6rem; font-family: var(--mono); color: var(--text-dim); background: var(--glass); padding: 1px 4px; border-radius: 3px; }
+
+/* per-column config */
+.col-config-area { padding: 0 28px; margin-top: 16px; }
+.col-config-card {
+  background: rgba(91,141,247,0.04); border: 1px solid rgba(91,141,247,0.14);
+  border-radius: var(--r2); padding: 16px 18px; margin-bottom: 8px;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+}
+.ccc-name { font-weight: 700; font-size: 0.84rem; min-width: 100px; }
+.ccc-info { font-size: 0.72rem; color: var(--text-dim); }
+.ccc-select {
+  padding: 7px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.8rem; outline: none; flex: 1; min-width: 160px;
+  appearance: none; font-family: var(--body);
+  transition: border-color 0.15s;
+}
+.ccc-select:focus { border-color: var(--accent); }
+.ccc-custom { display: none; }
+.ccc-select.show-custom + .ccc-custom { display: block; }
+
+/* input */
+.wz-input {
+  width: 100%; padding: 9px 13px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.84rem; outline: none; font-family: var(--body);
+  transition: border-color 0.15s;
+}
+.wz-input:focus { border-color: var(--accent); }
+
+/* slider */
+.slider-wrap { padding: 0 28px; margin-top: 20px; }
+.slider-row { display: flex; align-items: center; gap: 14px; }
+.wz-slider {
+  flex: 1; appearance: none;
+  -webkit-appearance: none; height: 5px; border-radius: 3px;
+  background: var(--border); cursor: pointer;
+}
+.wz-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); cursor: pointer; box-shadow: 0 0 0 4px var(--accent-glow);
+}
+.slider-val { font-family: var(--mono); font-size: 0.9rem; font-weight: 600; min-width: 40px; text-align: right; color: var(--accent); }
+.slider-hint { font-size: 0.75rem; color: var(--text-dim); margin-top: 8px; }
+
+/* stats compare table */
+.stats-table-wrap { padding: 0 28px; margin-top: 20px; overflow-x: auto; }
+.stats-tbl { width: 100%; border-collapse: collapse; font-size: 0.82rem; border-radius: var(--r2); overflow: hidden; border: 1px solid var(--border); }
+.stats-tbl thead th { padding: 10px 16px; text-align: left; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-dim); background: var(--surface2); border-bottom: 1px solid var(--border); }
+.stats-tbl td { padding: 10px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.stats-tbl tbody tr:last-child td { border-bottom: none; }
+.stats-tbl tbody tr:hover td { background: var(--glass); }
+.stt-metric { font-weight: 600; }
+.stt-before { font-family: var(--mono); font-weight: 600; }
+.stt-after { font-family: var(--mono); font-weight: 700; }
+.stt-after.better { color: var(--green); }
+.stt-after.same   { color: var(--text-dim); }
+.stt-after.worse  { color: var(--red); }
+.stt-interp { font-size: 0.74rem; color: var(--text-dim); line-height: 1.5; font-style: italic; }
+
+/* workflow trace */
+.wf-trace { padding: 0 28px; margin-top: 20px; display: flex; flex-direction: column; gap: 4px; }
+.wf-step {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 13px 16px; border-radius: var(--r2);
+  border: 1px solid var(--border); background: var(--glass);
+  cursor: pointer; transition: all 0.18s; position: relative;
+}
+.wf-step:hover { border-color: var(--border-bright); }
+.wf-step::before {
+  content: '';
+  position: absolute; left: 27px; top: 100%; width: 1px; height: 4px; background: var(--border);
+}
+.wf-step:last-child::before { display: none; }
+.wf-step.st-done { border-color: rgba(46,196,160,0.22); background: rgba(46,196,160,0.03); }
+.wf-step.st-active { border-color: rgba(91,141,247,0.35); background: rgba(91,141,247,0.06); }
+.wf-step.st-pending { opacity: 0.45; }
+
+.wf-icon { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-size: 12px; font-weight: 700; font-family: var(--mono); }
+.st-done   .wf-icon { background: rgba(46,196,160,0.15); border: 1px solid rgba(46,196,160,0.3); color: var(--green); }
+.st-active .wf-icon { background: rgba(91,141,247,0.18); border: 1px solid rgba(91,141,247,0.35); color: var(--accent); }
+.st-pending .wf-icon { background: var(--glass); border: 1px solid var(--border); color: var(--text-dim); }
+
+.wf-body { flex: 1; }
+.wf-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wf-name { font-family: var(--mono); font-size: 0.79rem; font-weight: 600; }
+.wf-badge { font-size: 0.6rem; font-weight: 800; padding: 2px 8px; border-radius: 10px; letter-spacing: 0.05em; text-transform: uppercase; flex-shrink: 0; }
+.st-done   .wf-badge { background: rgba(46,196,160,0.15); color: var(--green); border: 1px solid rgba(46,196,160,0.25); }
+.st-active .wf-badge { background: rgba(91,141,247,0.15); color: var(--accent); border: 1px solid rgba(91,141,247,0.25); }
+.st-pending .wf-badge { background: var(--glass); color: var(--text-dim); border: 1px solid var(--border); }
+.wf-desc { font-size: 0.73rem; color: var(--text-dim); margin-top: 3px; line-height: 1.4; }
+.wf-detail { display: none; margin-top: 10px; padding: 10px 13px; background: var(--surface2); border-radius: var(--r1); font-size: 0.75rem; line-height: 1.6; }
+.wf-step.open .wf-detail { display: block; }
+.wf-dl { font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--accent); margin-bottom: 5px; margin-top: 10px; }
+.wf-dl:first-child { margin-top: 0; }
+.wf-detail ul { list-style: none; padding: 0; }
+.wf-detail li { padding: 2px 0; }
+.wf-detail li::before { content: '— '; color: var(--green); }
+
+/* nav footer buttons */
+.sc-footer {
+  padding: 24px 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid var(--border); margin-top: 24px;
+  gap: 12px;
+}
+.skip-link { font-size: 0.78rem; color: var(--text-dim); background: none; border: none; cursor: pointer; transition: color 0.15s; }
+.skip-link:hover { color: var(--text); }
+.sc-footer-right { display: flex; align-items: center; gap: 10px; }
+.btn-ghost {
+  padding: 10px 20px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text); font-size: 0.84rem; font-weight: 600; transition: all 0.15s;
+}
+.btn-ghost:hover { border-color: var(--border-bright); }
+.btn-ghost:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-primary {
+  padding: 10px 24px; border-radius: var(--r1);
+  border: none; background: var(--accent); color: #fff;
+  font-size: 0.84rem; font-weight: 700; transition: all 0.18s;
+  display: flex; align-items: center; gap: 8px;
+  box-shadow: 0 4px 20px var(--accent-glow);
+}
+.btn-primary:hover { opacity: 0.88; transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-green {
+  padding: 10px 24px; border-radius: var(--r1);
+  border: none; background: var(--green); color: #000;
+  font-size: 0.84rem; font-weight: 700; transition: all 0.18s;
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-green:hover { opacity: 0.88; transform: translateY(-1px); }
+
+/* summary card at end */
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 28px; margin-top: 20px; }
+.sum-card {
+  padding: 16px 18px; border-radius: var(--r2);
+  border: 1px solid var(--border); background: var(--glass);
+}
+.sum-label { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-dim); margin-bottom: 8px; }
+.sum-ops { display: flex; flex-direction: column; gap: 4px; }
+.sum-op { font-size: 0.77rem; line-height: 1.45; }
+.sum-op::before { content: '✓ '; color: var(--green); font-weight: 700; }
+
+/* toast */
+#toastRoot { position: fixed; top: 72px; right: 18px; z-index: 999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.toast {
+  background: var(--surface2); border: 1px solid var(--border-bright);
+  border-radius: var(--r2); padding: 12px 16px; max-width: 300px;
+  box-shadow: var(--sh); pointer-events: all;
+  animation: toastIn 0.3s ease; font-size: 0.8rem;
+}
+@keyframes toastIn { from{ opacity:0; transform: translateX(12px); } to { opacity:1; transform:translateX(0); } }
+.toast strong { display: block; margin-bottom: 2px; }
+.toast.t-ok   { border-color: rgba(46,196,160,0.4); }
+.toast.t-warn { border-color: rgba(245,185,66,0.4); }
+.toast.t-err  { border-color: rgba(240,96,112,0.4); }
+
+/* data preview table */
+.preview-wrap { padding: 0 28px; margin-top: 16px; overflow: auto; max-height: 260px; border-radius: var(--r2); border: 1px solid var(--border); }
+.preview-tbl { width: 100%; border-collapse: collapse; font-size: 0.77rem; white-space: nowrap; }
+.preview-tbl thead th { padding: 7px 12px; position: sticky; top: 0; background: var(--surface2); border-bottom: 1px solid var(--border); text-align: left; font-size: 0.68rem; font-weight: 700; color: var(--text-dim); z-index: 1; }
+.preview-tbl td { padding: 5px 12px; border-bottom: 1px solid var(--border); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.preview-tbl tbody tr:hover td { background: var(--glass); }
+.td-null { color: rgba(180,200,255,0.2); font-style: italic; font-size: 0.68rem; }
+.td-target { color: var(--green); font-weight: 600; }
+th.th-target { color: var(--green); }
+.td-idx { color: var(--text-dim); font-size: 0.65rem; background: var(--surface2) !important; text-align: center; }
+
+/* inline select */
+.inline-row { display: flex; align-items: center; gap: 10px; padding: 0 28px; margin-top: 16px; flex-wrap: wrap; }
+.il-label { font-size: 0.78rem; font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.il-select {
+  padding: 7px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.82rem; outline: none; appearance: none; font-family: var(--body);
+  transition: border-color 0.15s;
+}
+.il-select:focus { border-color: var(--accent); }
+.il-input {
+  padding: 7px 12px; border-radius: var(--r1);
+  border: 1px solid var(--border); background: var(--surface2);
+  color: var(--text); font-size: 0.82rem; outline: none; font-family: var(--body);
+  width: 100px; transition: border-color 0.15s;
+}
+.il-input:focus { border-color: var(--accent); }
+
+/* divider */
+.sc-divider { height: 1px; background: var(--border); margin: 20px 28px 0; }
+
+/* live dot */
+.ldot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: ldot 2s infinite; display: inline-block; margin-left: 4px; vertical-align: middle; }
+@keyframes ldot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(.8)} }
+
+/* ─── Workflow phase labels ─── */
+.wf-phase-label { margin-bottom: 8px; }
+.wf-phase-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 13px; border-radius: 20px;
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.wf-phase-pill--prep {
+  background: rgba(91,141,247,0.12);
+  border: 1px solid rgba(91,141,247,0.25);
+  color: var(--accent);
+}
+.wf-phase-pill--train {
+  background: rgba(155,120,245,0.1);
+  border: 1px solid rgba(155,120,245,0.22);
+  color: var(--purple);
+}
+.wf-phase-scope {
+  font-weight: 500; text-transform: none; letter-spacing: 0;
+  color: var(--text-dim); font-size: 0.68rem;
+}
+.wf-phase-note {
+  font-size: 0.76rem; color: var(--text-dim); line-height: 1.5;
+  padding: 9px 13px; border-radius: var(--r1);
+  background: rgba(155,120,245,0.06);
+  border: 1px solid rgba(155,120,245,0.15);
+  margin-bottom: 8px;
+}
+.wf-phase-note strong { color: var(--text); }
+
+/* ─── Awaiting state (training-phase steps not yet started) ─── */
+.wf-step.st-awaiting {
+  opacity: 0.55;
+  border-color: rgba(155,120,245,0.14);
+  background: rgba(155,120,245,0.02);
+}
+.wf-step.st-awaiting .wf-icon {
+  background: rgba(155,120,245,0.08);
+  border: 1px solid rgba(155,120,245,0.2);
+  color: var(--purple);
+}
+.wf-step.st-awaiting .wf-badge {
+  background: rgba(155,120,245,0.1);
+  color: var(--purple);
+  border: 1px solid rgba(155,120,245,0.2);
+  font-size: 0.58rem;
+}
+.wf-step.st-awaiting:hover { opacity: 0.75; border-color: rgba(155,120,245,0.28); }
+@media (max-width: 768px) {
+  .wizard.visible { grid-template-columns: 1fr; }
+  .step-tracker { position: static; }
+  .summary-grid { grid-template-columns: 1fr; }
+  .option-grid.two-col { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="appParticleCanvas"></canvas>
+
+<!-- ── Nav ── -->
+<nav class="nav">
+  <div class="nav-left">
+    <div class="nav-logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="white" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="nav-name">Dataset Preprocessor</div>
+      <div class="nav-tag">Step-by-step guided wizard</div>
+    </div>
+    <div class="nav-sep"></div>
+    <a href="/" class="back-link">
+      <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Back to AutoML
+    </a>
+  </div>
+  <div class="nav-right">
+    <button class="icon-btn" id="resetBtn" title="Reset Dataset">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/>
+      </svg>
+    </button>
+  </div>
+</nav>
+
+<div class="shell">
+
+  <!-- ── Upload ── -->
+  <div id="uploadSection">
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".csv,.tsv,.json,.xlsx">
+      <div class="uz-icon"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 3.5A1 1 0 012.5 2.5h3l1.2 1.5H13.5A1 1 0 0114.5 5v7A1 1 0 0113.5 13h-11A1 1 0 011.5 12V3.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span></div>
+      <div class="uz-title">Drop your dataset here to begin</div>
+      <div class="uz-sub">The wizard will guide you through every preprocessing step — no guessing required.</div>
+      <div class="uz-formats">
+        <span class="fmt">.csv</span>
+        <span class="fmt">.tsv</span>
+        <span class="fmt">.json</span>
+        <span class="fmt">.xlsx</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Wizard ── -->
+  <div class="wizard" id="wizard">
+
+    <!-- LEFT: step tracker -->
+    <div class="step-tracker">
+      <div class="st-header">
+        <div class="st-title">Preprocessing Pipeline</div>
+        <div class="st-sub">Complete each step in order</div>
+        <div class="st-progress">
+          <div class="st-progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="step-list" id="stepList"></div>
+    </div>
+
+    <!-- RIGHT: step content -->
+    <div class="wizard-content" id="wizardContent"></div>
+
+  </div>
+
+</div>
+
+<div id="toastRoot"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   DATASET PREPROCESSOR — Guided wizard
+══════════════════════════════════════════════════════════ */
+
+// ── Particle canvas ────────────
+(function() {
+  const cv = document.getElementById('appParticleCanvas');
+  if (!cv) return;
+  const cx = cv.getContext('2d');
+  let W, H, pts = [];
+  const COLS = [[91,141,247],[46,196,160],[155,120,245]];
+  function resize() { W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  function mkPt() {
+    const [r,g,b] = COLS[Math.floor(Math.random()*COLS.length)];
+    return { x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.5+0.4,
+      vx:(Math.random()-.5)*.16, vy:(Math.random()-.5)*.16,
+      a:Math.random()*.25+.04, da:(Math.random()-.5)*.0014,
+      cr:r,cg:g,cb:b, age:0, life:Math.random()*500+200 };
+  }
+  function draw() {
+    cx.clearRect(0,0,W,H);
+    const g=cx.createRadialGradient(W*.72,0,0,W*.72,0,W);
+    g.addColorStop(0,'rgba(91,141,247,0.1)'); g.addColorStop(1,'transparent');
+    cx.fillStyle=g; cx.fillRect(0,0,W,H);
+    pts.forEach((p,i) => {
+      p.x+=p.vx; p.y+=p.vy; p.age++; p.a+=p.da;
+      if(p.a<=0)p.da=Math.abs(p.da);
+      if(p.a>=.32)p.da=-Math.abs(p.da);
+      if(p.age>p.life||p.x<-4||p.x>W+4||p.y<-4||p.y>H+4) pts[i]=mkPt();
+      cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(${p.cr},${p.cg},${p.cb},${Math.max(0,p.a)})`;
+      cx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  resize(); pts=Array.from({length:130},mkPt); draw();
+  window.addEventListener('resize',resize);
+})();
+
+// ── State ───────────────────────────────────────────────
+const DS = {
+  file:null, rawData:[], rawColumns:[], rawProfile:[],
+  data:[], columns:[], profile:[],
+  targetCol:null, taskType:null,
+  decisions:{},
+  changeLog:[], history:[],
+  wfState:{}, wfDetails:{},
+};
+
+const PIPELINE_LOG = [];
+const PIPELINE_LOG_KEY = "preprocess_pipeline_log_v1";
+
+function pipelineLog(stepId, icon, title, outcome, detail, status='done') {
+  PIPELINE_LOG.push({ stepId, icon, title, outcome, detail, status, ts: new Date().toLocaleTimeString() });
+}
+
+function savePipelineLog() {
+  try {
+    localStorage.setItem(PIPELINE_LOG_KEY, JSON.stringify({
+      fileName: DS.file?.name || 'dataset.csv',
+      rows: DS.rawData.length,
+      cols: DS.rawColumns.length,
+      rowsAfter: DS.data.length,
+      colsAfter: DS.columns.length,
+      targetCol: DS.targetCol,
+      taskType: DS.taskType,
+      log: PIPELINE_LOG,
+      savedAt: new Date().toLocaleString()
+    }));
+  } catch(e) { console.error('Pipeline log save failed', e); }
+}
+
+const DATASET_SESSION_KEY = "dataset_studio_session_v1";
+const TRAIN_TRANSFER_KEY  = "processed_dataset_for_training";
+
+function saveSession() {
+  try {
+    localStorage.setItem(DATASET_SESSION_KEY, JSON.stringify({
+      fileName: DS.file?.name || "dataset.csv",
+      data: DS.data,
+      columns: DS.columns
+    }));
+  } catch(e) { console.error("Session save failed", e); }
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(DATASET_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function convertToCSV(data, columns) {
+  const header = columns.join(",");
+  const rows = data.map(row =>
+    columns.map(col => `"${String(row[col] ?? "").replace(/"/g,'""')}"`).join(",")
+  );
+  return [header, ...rows].join("\n");
+}
+
+function sendToTrainPage() {
+  if (!DS.data.length) { toast("No dataset","Nothing to send","err"); return; }
+  const csv = convertToCSV(DS.data, DS.columns);
+  localStorage.setItem(TRAIN_TRANSFER_KEY, csv);
+  savePipelineLog();
+  window.location.href = "/index.html";
+}
+
+// ── Helpers ─────────────────────────────────────────────
+const esc = s => String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt = (v,d=2) => (v==null)?'—':typeof v==='number'?(Number.isInteger(v)?v:v.toFixed(d)):String(v);
+
+function toast(title, msg='', type='') {
+  const root = document.getElementById('toastRoot');
+  const el = document.createElement('div');
+  el.className = 'toast'+(type?' t-'+type:'');
+  el.innerHTML = `<strong>${esc(title)}</strong>${msg?`<span>${esc(msg)}</span>`:''}`;
+  root.appendChild(el);
+  setTimeout(()=>el.remove(), 4000);
+}
+
+// ── CSV parser ───────────────────────────────────────────
+function parseCSV(text) {
+  const rows=[]; let row=[],cell='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i],nx=text[i+1];
+    if(ch==='"'){inQ&&nx==='"'?(cell+='"',i++):(inQ=!inQ);}
+    else if(ch===','&&!inQ){row.push(cell);cell='';}
+    else if((ch==='\n'||ch==='\r')&&!inQ){
+      if(ch==='\r'&&nx==='\n')i++;
+      row.push(cell);cell='';
+      if(row.some(v=>v.trim()))rows.push(row);row=[];
+    }else cell+=ch;
+  }
+  if(row.length){row.push(cell);if(row.some(v=>v.trim()))rows.push(row);}
+  if(!rows.length)return{columns:[],rows:[]};
+  const cols=rows[0].map(v=>v.trim());
+  return{columns:cols,rows:rows.slice(1).map(r=>{const o={};cols.forEach((c,i)=>o[c]=r[i]??'');return o;})};
+}
+
+function parseTSV(text){const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return{columns:[],rows:[]};const cols=lines[0].split('\t');return{columns:cols,rows:lines.slice(1).map(l=>{const c=l.split('\t');const o={};cols.forEach((n,i)=>o[n]=c[i]??'');return o;})};}
+
+// ── Real PCA (standardise -> correlation matrix -> Jacobi eigendecomposition -> project) ──
+function runPCA(rows, names, n) {
+  const d=names.length, m=rows.length;
+  const num=v=>{const x=parseFloat(String(v).replace(/,/g,''));return isNaN(x)?null:x;};
+  const mean=new Array(d).fill(0), sd=new Array(d).fill(1);
+  names.forEach((cn,j)=>{
+    const xs=rows.map(r=>num(r[cn])).filter(v=>v!==null);
+    const mu=xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:0;
+    const v=xs.length>1?xs.reduce((a,b)=>a+(b-mu)**2,0)/(xs.length-1):0;
+    mean[j]=mu; sd[j]=Math.sqrt(v)||1;
+  });
+  // standardised matrix; missing / non-numeric cells become the column mean (z = 0)
+  const X=rows.map(r=>names.map((cn,j)=>{const x=num(r[cn]);return x===null?0:(x-mean[j])/sd[j];}));
+  const A=Array.from({length:d},()=>new Array(d).fill(0));
+  X.forEach(r=>{for(let i=0;i<d;i++)for(let j=i;j<d;j++)A[i][j]+=r[i]*r[j];});
+  for(let i=0;i<d;i++)for(let j=i;j<d;j++){A[i][j]/=Math.max(m-1,1);A[j][i]=A[i][j];}
+  const V=Array.from({length:d},(_,i)=>{const r=new Array(d).fill(0);r[i]=1;return r;});
+  for(let sweep=0;sweep<100;sweep++){
+    let off=0;for(let i=0;i<d;i++)for(let j=i+1;j<d;j++)off+=A[i][j]*A[i][j];
+    if(off<1e-18)break;
+    for(let p=0;p<d-1;p++)for(let q=p+1;q<d;q++){
+      if(Math.abs(A[p][q])<1e-15)continue;
+      const th=(A[q][q]-A[p][p])/(2*A[p][q]);
+      const t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1));
+      const c=1/Math.sqrt(t*t+1), s=t*c;
+      for(let k=0;k<d;k++){const a=A[k][p],b=A[k][q];A[k][p]=c*a-s*b;A[k][q]=s*a+c*b;}
+      for(let k=0;k<d;k++){const a=A[p][k],b=A[q][k];A[p][k]=c*a-s*b;A[q][k]=s*a+c*b;}
+      for(let k=0;k<d;k++){const a=V[k][p],b=V[k][q];V[k][p]=c*a-s*b;V[k][q]=s*a+c*b;}
+    }
+  }
+  const order=A.map((_,i)=>i).sort((a,b)=>A[b][b]-A[a][a]).slice(0,n);
+  const total=A.reduce((a,_,i)=>a+Math.max(A[i][i],0),0)||1;
+  return {
+    scores:X.map(r=>order.map(c=>r.reduce((acc,x,k)=>acc+x*V[k][c],0))),
+    explained:order.map(c=>Math.max(A[c][c],0)/total)
+  };
+}
+
+// ── Profile ──────────────────────────────────────────────
+// Single definition of "missing", shared by profiling AND the fill/drop step so their counts always agree.
+const MISSING_MARKERS = new Set(['', 'nan', 'na', 'n/a', 'null', 'none', '?', '-', '--']);
+function isMissingVal(v) { return v==null || MISSING_MARKERS.has(String(v).trim().toLowerCase()); }
+function profileCols(rows, colNames) {
+  return colNames.map(name => {
+    const vals = rows.map(r=>r[name]);
+    const nonNull = vals.filter(v => !isMissingVal(v));
+    const missing = vals.length - nonNull.length;
+    const missingPct = vals.length ? missing/vals.length*100 : 0;
+    const nuniq = new Set(nonNull).size;
+    const nums = nonNull.map(v=>parseFloat(String(v).replace(/,/g,''))).filter(v=>!isNaN(v));
+    const isNum = nums.length >= nonNull.length*.7 && nonNull.length>0;
+    let mean,std,min,max,outliers=0,q1,q3;
+    if(isNum&&nums.length){
+      mean=nums.reduce((a,b)=>a+b,0)/nums.length;
+      std=Math.sqrt(nums.reduce((a,b)=>a+(b-mean)**2,0)/nums.length);
+      const s=[...nums].sort((a,b)=>a-b);
+      min=s[0];max=s[s.length-1];
+      q1=s[Math.floor(s.length*.25)];q3=s[Math.floor(s.length*.75)];
+      const iqr=q3-q1,lo=q1-1.5*iqr,hi=q3+1.5*iqr;
+      outliers=nums.filter(v=>v<lo||v>hi).length;
+    }
+    const dtype = isNum?'numeric':'string';
+    return {name,dtype,isNum,missing,missingPct,nuniq,mean,std,min,max,outliers,q1,q3,total:vals.length};
+  });
+}
+
+function detectTarget(cols,rows){const hints=['target','label','class','output','y','result','outcome','price','survived','churn','fraud'];for(const h of hints){const c=cols.find(c=>c.toLowerCase()===h);if(c)return c;}for(const h of hints){const c=cols.find(c=>c.toLowerCase().includes(h));if(c)return c;}return cols[cols.length-1]||null;}
+function detectTask(tc,rows,prof){if(!tc)return null;const ci=prof.find(c=>c.name===tc);if(!ci)return null;if(!ci.isNum)return'classification';return ci.nuniq<=20&&rows.length>20?'classification':'regression';}
+function corrPairs(prof,rows){let pairs=0;const nm=prof.filter(c=>c.isNum);for(let i=0;i<nm.length;i++)for(let j=i+1;j<nm.length;j++){const xi=rows.map(r=>parseFloat(r[nm[i].name])).filter(v=>!isNaN(v));const yi=rows.map(r=>parseFloat(r[nm[j].name])).filter(v=>!isNaN(v));if(xi.length!==yi.length||xi.length<2)continue;const mx=xi.reduce((a,b)=>a+b,0)/xi.length,my=yi.reduce((a,b)=>a+b,0)/yi.length;const num=xi.reduce((a,b,k)=>a+(b-mx)*(yi[k]-my),0);const den=Math.sqrt(xi.reduce((a,b)=>a+(b-mx)**2,0)*yi.reduce((a,b)=>a+(b-my)**2,0));if(den&&Math.abs(num/den)>=.85)pairs++;}return pairs;}
+
+function snap(){DS.history.push({data:DS.data.map(r=>({...r})),columns:[...DS.columns],profile:DS.profile.map(c=>({...c})),changeLog:[...DS.changeLog]});}
+function logOp(msg){DS.changeLog.push({msg,ts:new Date().toLocaleTimeString()});}
+
+// ─────────────────────────────────────────────────────────
+// WIZARD STEP DEFINITIONS
+// ─────────────────────────────────────────────────────────
+const STEPS = [
+  { id:'upload',      label:'Data Loaded',         color:'sci-blue' },
+  { id:'duplicates',  label:'Duplicates',          color:'sci-amber' },
+  { id:'missing',     label:'Missing Values',      color:'sci-blue' },
+  { id:'outliers',    label:'Outlier Handling',    color:'sci-red' },
+  { id:'transform',   label:'Transform',           color:'sci-amber' },
+  { id:'encode',      label:'Encode Categoricals', color:'sci-purple' },
+  { id:'reduce',      label:'Reduce Features',     color:'sci-green' },
+  { id:'split',       label:'Split Dataset',       color:'sci-green' },
+  { id:'review',      label:'Review & Export',     color:'sci-green' },
+];
+
+const WF_STEPS_PREP = [
+  {id:'ingest_data',                    desc:'Load and parse raw dataset'},
+  {id:'validate_schema',                desc:'Validate column types and data structure'},
+  {id:'profile_data',                   desc:'Compute statistics — missing, outliers, correlations'},
+  {id:'infer_task_type',                desc:'Detect regression vs classification'},
+  {id:'detect_target',                  desc:'Identify the target column'},
+  {id:'choose_preprocessing',           desc:'Select cleaning and feature steps'},
+  {id:'preprocess_data',                desc:'Apply all cleaning operations'},
+  {id:'choose_feature_engineering',     desc:'Select feature creation strategies'},
+  {id:'apply_feature_engineering',      desc:'Create and transform features'},
+  {id:'choose_dimensionality_reduction',desc:'Decide if PCA or variance filter is needed'},
+  {id:'apply_dimensionality_reduction', desc:'Apply dimensionality reduction'},
+];
+const WF_STEPS_TRAIN = [
+  {id:'choose_model_family',    desc:'Select candidate model families'},
+  {id:'train_candidate_models', desc:'Fit all candidates on training data'},
+  {id:'evaluate_models',        desc:'Score models on validation split'},
+  {id:'fallback_repair_node',   desc:'Retry with repaired pipeline on failure'},
+  {id:'compare_models',         desc:'Rank models by performance metric'},
+  {id:'explain_pipeline',       desc:'Generate SHAP feature importance'},
+  {id:'save_pipeline',          desc:'Serialize and save the best pipeline'},
+];
+const WF_STEPS = [...WF_STEPS_PREP, ...WF_STEPS_TRAIN];
+
+WF_STEPS.forEach(s=>{ DS.wfState[s.id]='pending'; DS.wfDetails[s.id]=''; });
+
+let currentStep = 0;
+
+// ─────────────────────────────────────────────────────────
+// RENDER STEP TRACKER
+// ─────────────────────────────────────────────────────────
+function renderStepTracker() {
+  const list = document.getElementById('stepList');
+  list.innerHTML = STEPS.map((s,i) => {
+    const st = i < currentStep ? 'done' : i === currentStep ? 'active' : 'locked';
+    const icon = i < currentStep ? '✓' : (i+1);
+    return `<div class="step-item ${st}" data-step="${i}" onclick="jumpToStep(${i})">
+      <div class="si-bubble">${icon}</div>
+      <div class="si-info">
+        <div class="si-label">${s.label}</div>
+        <div class="si-step">Step ${i+1} of ${STEPS.length}</div>
+      </div>
+      ${i < currentStep ? '<span class="si-check">✓</span>' : ''}
+    </div>`;
+  }).join('');
+  const pct = Math.round((currentStep / (STEPS.length-1)) * 100);
+  document.getElementById('progressFill').style.width = pct+'%';
+}
+
+function jumpToStep(i) {
+  if(i > currentStep) return;
+  currentStep = i;
+  renderStepTracker();
+  renderCurrentStep();
+}
+
+// ─────────────────────────────────────────────────────────
+// RENDER CURRENT STEP
+// ─────────────────────────────────────────────────────────
+function renderCurrentStep() {
+  const content = document.getElementById('wizardContent');
+  content.innerHTML = '';
+  const s = STEPS[currentStep];
+
+  if(s.id === 'upload')          renderStepUpload(content);
+  else if(s.id === 'duplicates') renderStepDuplicates(content);
+  else if(s.id === 'missing')    renderStepMissing(content);
+  else if(s.id === 'outliers')   renderStepOutliers(content);
+  else if(s.id === 'transform')  renderStepTransform(content);
+  else if(s.id === 'encode')     renderStepEncode(content);
+  else if(s.id === 'reduce')     renderStepReduce(content);
+  else if(s.id === 'split')      renderStepSplit(content);
+  else if(s.id === 'review')     renderStepReview(content);
+}
+
+// ─── helpers ────
+function makeCard() {
+  const d = document.createElement('div');
+  d.className = 'step-card visible';
+  return d;
+}
+function hdr(card, color, stepLabel, title, desc) {
+  const h = document.createElement('div'); h.className='sc-header';
+  h.innerHTML=`<div class="sc-meta">
+    <div class="sc-step-label">${stepLabel}</div>
+    <div class="sc-title">${title}</div>
+    <div class="sc-desc">${desc}</div>
+  </div>`;
+  card.appendChild(h);
+}
+function insight(card, text, color='') {
+  const d=document.createElement('div');
+  d.className='insight-box'+( color?' '+color:'');
+  d.innerHTML=`<div class="ib-text">${text}</div>`;
+  card.appendChild(d);
+}
+function footer(card, {onNext, onSkip, skipLabel='Skip this step', nextLabel='Continue', nextDisabled=false}) {
+  const f=document.createElement('div');f.className='sc-footer';
+  f.innerHTML=`
+    <button class="skip-link" id="skipBtn">${skipLabel}</button>
+    <div class="sc-footer-right">
+      ${currentStep>0?`<button class="btn-ghost" id="backBtn">Back</button>`:''}
+      <button class="btn-primary" id="nextBtn" ${nextDisabled?'disabled':''}>
+        ${nextLabel} <span>→</span>
+      </button>
+    </div>`;
+  card.appendChild(f);
+  f.querySelector('#nextBtn').onclick=onNext;
+  if(f.querySelector('#backBtn'))f.querySelector('#backBtn').onclick=()=>{currentStep--;renderStepTracker();renderCurrentStep();};
+  f.querySelector('#skipBtn').onclick=onSkip||(()=>advance());
+}
+
+function advance(decision={}) {
+  Object.assign(DS.decisions, decision);
+  saveSession();
+  currentStep++;
+  if(currentStep>=STEPS.length)currentStep=STEPS.length-1;
+  renderStepTracker();
+  renderCurrentStep();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 0 — DATA OVERVIEW
+// ─────────────────────────────────────────────────────────
+function renderStepUpload(content) {
+  const card = makeCard();
+  hdr(card,'sci-blue','Step 1 — Data Loaded','Your Dataset at a Glance','Before we touch anything, let\'s understand what we\'re working with.');
+
+  const prof = DS.profile;
+  const dupes = countDuplicates(DS.data);
+  const totalMissing = prof.reduce((a,c)=>a+c.missing,0);
+  const outCols = prof.filter(c=>c.outliers>0);
+  const catCols = prof.filter(c=>!c.isNum);
+  const numCols = prof.filter(c=>c.isNum);
+  const corr = corrPairs(prof, DS.data);
+
+  if(DS.data.length < 200) insight(card,`<strong>Small dataset detected (${DS.data.length} rows)</strong> — cross-validation will be strongly recommended during training to avoid overfitting.`,'amber');
+  if(totalMissing > 0) insight(card,`<strong>${totalMissing} missing values across ${prof.filter(c=>c.missing>0).length} column(s)</strong> — we'll handle these in Step 3.`,'amber');
+  if(outCols.length > 0) insight(card,`<strong>${outCols.length} column(s) contain outliers</strong> — ${outCols.map(c=>c.name).join(', ')}. Outliers can distort model training.`,'red');
+  if(dupes > 0) insight(card,`<strong>${dupes} duplicate rows detected</strong> — we'll ask you about these in the next step.`,'amber');
+  if(DS.targetCol) insight(card,`<strong>Target column detected: <code>${DS.targetCol}</code></strong> — task type inferred as <strong>${DS.taskType||'unknown'}</strong>.`,'');
+
+  const stbl = document.createElement('div'); stbl.className='stats-table-wrap';
+  stbl.innerHTML=`<table class="stats-tbl">
+    <thead><tr><th>Metric</th><th>Value</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td class="stt-metric">Rows</td><td class="stt-before">${DS.data.length.toLocaleString()}</td><td class="stt-interp">${DS.data.length<100?'Very small — use cross-validation':DS.data.length<1000?'Small dataset — regularize models':DS.data.length<10000?'Medium dataset — good for most models':'Large dataset — consider sampling for speed'}</td></tr>
+      <tr><td class="stt-metric">Columns</td><td class="stt-before">${DS.columns.length}</td><td class="stt-interp">${numCols.length} numeric, ${catCols.length} categorical</td></tr>
+      <tr><td class="stt-metric">Missing cells</td><td class="stt-before">${totalMissing.toLocaleString()}</td><td class="stt-interp">${totalMissing===0?'No missing values detected':totalMissing<10?'Very few — easy to handle':'Significant — imputation or row removal recommended'}</td></tr>
+      <tr><td class="stt-metric">Duplicate rows</td><td class="stt-before">${dupes}</td><td class="stt-interp">${dupes===0?'No duplicates detected — dataset is consistent':'Duplicates can bias model training toward repeated patterns'}</td></tr>
+      <tr><td class="stt-metric">Columns with outliers</td><td class="stt-before">${outCols.length}</td><td class="stt-interp">${outCols.length===0?'No outlier columns detected':DS.taskType==='regression'?'Extreme values may distort regression metrics and coefficient estimates':'Extreme values may affect scale-sensitive models; tree-based models are generally less sensitive'}</td></tr>
+      <tr><td class="stt-metric">High correlation pairs</td><td class="stt-before">${corr}</td><td class="stt-interp">${corr===0?'No strongly correlated feature pairs detected above the selected threshold':corr<3?'Mild multicollinearity — monitor during model evaluation':'Significant multicollinearity — may affect linear models'}</td></tr>
+      <tr><td class="stt-metric">Target column</td><td class="stt-before">${esc(DS.targetCol||'Not detected')}</td><td class="stt-interp">Task: ${DS.taskType||'—'}</td></tr>
+    </tbody></table>`;
+  card.appendChild(stbl);
+
+  const prev=document.createElement('div');prev.style.cssText='padding:0 28px;margin-top:16px;';
+  prev.innerHTML=`<div style="font-size:0.7rem;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">Data Preview — first 8 rows</div>`;
+  card.appendChild(prev);
+  renderPreview(card, DS.data.slice(0,8), DS.columns);
+
+  footer(card,{
+    skipLabel:'',
+    nextLabel:'Start Preprocessing',
+    onNext:()=>advance(),
+    onSkip:()=>advance()
+  });
+  card.querySelector('.skip-link').style.display='none';
+
+  setWf('ingest_data','done',`<div class="wf-dl">File loaded</div><ul><li>${esc(DS.file?.name||'dataset')}</li><li>${DS.data.length} rows × ${DS.columns.length} columns</li></ul>`);
+  setWf('validate_schema','done',`<div class="wf-dl">Schema</div><ul>${DS.columns.slice(0,5).map(c=>`<li>${esc(c)}: ${prof.find(p=>p.name===c)?.dtype}</li>`).join('')}${DS.columns.length>5?`<li>+${DS.columns.length-5} more</li>`:''}</ul>`);
+  setWf('profile_data','done',`<div class="wf-dl">Profile</div><ul><li>${totalMissing} missing cells</li><li>${outCols.length} outlier columns</li><li>${corr} correlated pairs</li></ul>`);
+  setWf('infer_task_type','done',`<div class="wf-dl">Task inferred</div><ul><li>${DS.taskType||'unknown'}</li></ul>`);
+  setWf('detect_target','done',`<div class="wf-dl">Target detected</div><ul><li>${DS.targetCol||'Not found'}</li></ul>`);
+  setWf('choose_preprocessing','active');
+
+  pipelineLog('upload','Dataset Loaded',
+    `${DS.data.length} rows × ${DS.columns.length} columns from "${DS.file?.name||'file'}"`,
+    `Task: ${DS.taskType||'unknown'} · Target: ${DS.targetCol||'not detected'} · Missing cells: ${totalMissing} · Duplicate rows: ${dupes} · Outlier columns: ${outCols.length}`,
+    'done');
+
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 1 — DUPLICATES
+// ─────────────────────────────────────────────────────────
+function renderStepDuplicates(content) {
+  const card = makeCard();
+  const dupes = countDuplicates(DS.data);
+  hdr(card,'sci-amber','Step 2 — Duplicate Rows','Should we remove duplicate rows?',
+    dupes>0
+    ? `We found <strong>${dupes} duplicate row${dupes>1?'s':''}</strong> in your dataset. These are rows where every column value is identical.`
+    : 'No duplicate rows were found in your dataset. You\'re all good here.');
+
+  if(dupes===0){
+    insight(card,'<strong>No duplicates detected.</strong> Your dataset has no exact duplicate rows. Moving on.','green');
+    footer(card,{
+      onNext:()=>{
+        pipelineLog('duplicates','Duplicate Check','No duplicate rows found — dataset is clean.',`All ${DS.data.length} rows are unique.`,'nothing-needed');
+        advance({removeDuplicates:'no'});
+      },
+      onSkip:()=>{
+        pipelineLog('duplicates','Duplicate Check','No duplicate rows found — dataset is clean.',`All ${DS.data.length} rows are unique.`,'nothing-needed');
+        advance({removeDuplicates:'no'});
+      },
+      skipLabel:'',
+      nextLabel:'Looks good, continue'
+    });
+    card.querySelector('.skip-link').style.display='none';
+  } else {
+    insight(card,`<strong>Why does this matter?</strong> Duplicate rows tell the model the same pattern is more important than it really is. This can cause overfitting and biased performance metrics.`,'amber');
+
+    const og = document.createElement('div'); og.className='option-grid two-col';
+    og.innerHTML=`
+      <div class="opt-card recommended" id="opt_rm_yes" onclick="selectOpt('rm_dupes','yes')">
+        <div class="oc-label">Remove all duplicates</div>
+        <div class="oc-sub">Delete the ${dupes} duplicate row${dupes>1?'s':''} and keep only unique rows. Safe and recommended in almost all cases.</div>
+        <span class="oc-tag">Removes ${dupes} rows</span>
+      </div>
+      <div class="opt-card" id="opt_rm_no" onclick="selectOpt('rm_dupes','no')">
+        <div class="oc-label">Keep duplicates as-is</div>
+        <div class="oc-sub">Skip this step. Use this only if duplicates represent real repeated events (e.g. sensor readings, transactions).</div>
+        <span class="oc-tag">No changes</span>
+      </div>`;
+    card.appendChild(og);
+    selectOpt('rm_dupes','yes');
+
+    footer(card,{
+      onNext:()=>{
+        const choice = window._opts?.rm_dupes || 'yes';
+        if(choice==='yes'){
+          snap();
+          const before=DS.data.length; const seen=new Set();
+          DS.data=DS.data.filter(r=>{const k=JSON.stringify(Object.values(r));return seen.has(k)?false:(seen.add(k),true);});
+          DS.profile=profileCols(DS.data,DS.columns);
+          const removed=before-DS.data.length;
+          logOp(`Removed ${removed} duplicate rows`);
+          toast(`Removed ${removed} duplicates`,'','ok');
+          setWf('preprocess_data','done',`<div class="wf-dl">Operations applied</div><ul><li>Removed ${removed} duplicate rows</li></ul>`);
+          pipelineLog('duplicates','Duplicate Rows Removed',`${removed} duplicate row${removed!==1?'s':''} removed. ${DS.data.length} unique rows remain.`,`Original: ${before} rows — After: ${DS.data.length} rows`,'done');
+        } else {
+          pipelineLog('duplicates','Duplicate Rows Kept',`${dupes} duplicate row${dupes!==1?'s':''} kept intentionally (may represent real repeated events).`,`User chose to preserve duplicates.`,'skipped');
+        }
+        advance({removeDuplicates:choice});
+      },
+      onSkip:()=>{
+        pipelineLog('duplicates','Duplicate Check','Step skipped by user.',`${dupes} potential duplicates were not removed.`,'skipped');
+        advance({removeDuplicates:'no'});
+      }
+    });
+  }
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 2 — MISSING VALUES
+// ─────────────────────────────────────────────────────────
+function renderStepMissing(content) {
+  const card = makeCard();
+  const colsWithMissing = DS.profile.filter(c=>c.missing>0);
+  const totalMissing = colsWithMissing.reduce((a,c)=>a+c.missing,0);
+
+  hdr(card,'sci-blue','Step 3 — Missing Values','How should we handle empty cells?',
+    totalMissing>0
+    ? `${totalMissing} missing value${totalMissing>1?'s':''} found across ${colsWithMissing.length} column${colsWithMissing.length>1?'s':''}. We need to decide what to fill them with.`
+    : 'Your dataset has no missing values. Nothing to do here.');
+
+  if(totalMissing===0){
+    insight(card,'<strong>No missing values found.</strong> Your dataset is complete. Moving on.','green');
+    footer(card,{onNext:()=>{
+      pipelineLog('missing','Missing Value Check','No missing values detected — dataset is complete.',`All ${DS.columns.length} columns are fully populated.`,'nothing-needed');
+      advance({missingHandled:'none'});
+    },skipLabel:'',nextLabel:'Continue'});
+    card.querySelector('.skip-link').style.display='none';
+    content.appendChild(card); return;
+  }
+
+  const og=document.createElement('div');og.className='option-grid';
+  og.innerHTML=`
+    <div class="opt-card recommended" id="opt_mv_smart" onclick="selectOpt('mv_strategy','smart')">
+      <div class="oc-label">Smart imputation</div>
+      <div class="oc-sub">Fills numeric columns with median (outlier-resistant) and categorical columns with mode (most frequent). <strong>Best default.</strong></div>
+      <span class="oc-tag">Auto-selects per column</span>
+    </div>
+    <div class="opt-card" id="opt_mv_mean" onclick="selectOpt('mv_strategy','mean')">
+      <div class="oc-label">Fill with mean</div>
+      <div class="oc-sub">Replaces missing numeric values with the column average. Good when your data is not skewed.</div>
+      <span class="oc-tag">Numeric columns only</span>
+    </div>
+    <div class="opt-card" id="opt_mv_median" onclick="selectOpt('mv_strategy','median')">
+      <div class="oc-label">Fill with median</div>
+      <div class="oc-sub">Uses the middle value instead of average. More resistant to outliers than mean.</div>
+      <span class="oc-tag">Outlier-resistant</span>
+    </div>
+    <div class="opt-card" id="opt_mv_mode" onclick="selectOpt('mv_strategy','mode')">
+      <div class="oc-label">Fill with mode</div>
+      <div class="oc-sub">Fills with the most frequent value in each column. Works for both text and numbers.</div>
+      <span class="oc-tag">All column types</span>
+    </div>
+    <div class="opt-card" id="opt_mv_drop" onclick="selectOpt('mv_strategy','drop')">
+      <div class="oc-label">Drop rows with missing</div>
+      <div class="oc-sub">Removes any row that has at least one empty cell. Only safe if you have plenty of data.</div>
+      <span class="oc-tag">Removes ${totalMissing} rows max</span>
+    </div>
+    <div class="opt-card" id="opt_mv_const" onclick="selectOpt('mv_strategy','const')">
+      <div class="oc-label">Fill with constant</div>
+      <div class="oc-sub">Enter a specific value (like 0 or "Unknown") to fill all missing cells.</div>
+      <span class="oc-tag">Custom value</span>
+    </div>`;
+  card.appendChild(og);
+  selectOpt('mv_strategy','smart');
+
+  const constWrap=document.createElement('div');constWrap.id='constWrap';constWrap.style.display='none';
+  constWrap.innerHTML=`<div class="inline-row"><span class="il-label">Constant value:</span><input class="il-input" id="constVal" placeholder="e.g. 0 or Unknown" /></div>`;
+  card.appendChild(constWrap);
+
+  const colsWrap=document.createElement('div');colsWrap.className='col-selector-wrap';
+  colsWrap.innerHTML=`<div class="col-selector-label">Affected columns <span style="color:var(--text-dim);font-weight:400;font-size:0.68rem;">(${colsWithMissing.length} total)</span></div>
+  <div class="col-chips">${colsWithMissing.map(c=>`<div class="col-chip issue">
+    <span>${esc(c.name)}</span><span class="cc-dtype">${c.dtype}</span>
+    <span style="font-size:0.68rem;color:var(--amber);">${c.missing} empty</span>
+  </div>`).join('')}</div>`;
+  card.appendChild(colsWrap);
+
+  og.querySelectorAll('.opt-card').forEach(el=>{
+    el.addEventListener('click',()=>{
+      constWrap.style.display = (window._opts?.mv_strategy==='const')?'':'none';
+    });
+  });
+
+  footer(card,{
+    onNext:()=>{
+      const strategy = window._opts?.mv_strategy||'smart';
+      const constVal = document.getElementById('constVal')?.value||'0';
+      snap();
+      let filled=0;
+      colsWithMissing.forEach(colInfo=>{
+        const cn=colInfo.name;
+        let fillVal;
+        const vals=DS.data.map(r=>r[cn]).filter(v=>!isMissingVal(v));
+        if(strategy==='drop'){return;}
+        else if(strategy==='smart'){
+          if(colInfo.isNum){const nums=vals.map(v=>parseFloat(v)).filter(v=>!isNaN(v));const s=[...nums].sort((a,b)=>a-b);fillVal=s[Math.floor(s.length/2)];}
+          else{const freq={};vals.forEach(v=>{freq[v]=(freq[v]||0)+1;});fillVal=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';}
+        }else if(strategy==='mean'){const nums=vals.map(v=>parseFloat(v)).filter(v=>!isNaN(v));fillVal=nums.reduce((a,b)=>a+b,0)/nums.length;fillVal=parseFloat(fillVal.toFixed(4));}
+        else if(strategy==='median'){const nums=vals.map(v=>parseFloat(v)).filter(v=>!isNaN(v));const s=[...nums].sort((a,b)=>a-b);fillVal=s[Math.floor(s.length/2)];}
+        else if(strategy==='mode'){const freq={};vals.forEach(v=>{freq[v]=(freq[v]||0)+1;});fillVal=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';}
+        else if(strategy==='const'){fillVal=colInfo.isNum?parseFloat(constVal)||0:constVal;}
+        DS.data.forEach(row=>{if(isMissingVal(row[cn])){row[cn]=fillVal;filled++;}});
+      });
+      if(strategy==='drop'){
+        const before=DS.data.length;
+        DS.data=DS.data.filter(row=>DS.columns.every(c=>!isMissingVal(row[c])));
+        filled=before-DS.data.length;
+        logOp(`Dropped ${filled} rows with missing values`);
+      }else{
+        logOp(`Filled ${filled} missing cells using ${strategy} strategy`);
+      }
+      DS.profile=profileCols(DS.data,DS.columns);
+      toast(`Missing values handled (${strategy})`,'','ok');
+      const strategyLabels = {smart:'Smart fill (median/mode)',mean:'Mean fill',median:'Median fill',mode:'Mode fill',const:'Constant fill',drop:'Drop rows with nulls'};
+      pipelineLog('missing','Missing Values Handled',
+        `${strategy==='drop'?`${filled} rows dropped that contained null values`:`${filled} missing cells filled using ${strategyLabels[strategy]||strategy}`}.`,
+        `Columns affected: ${colsWithMissing.map(c=>c.name).join(', ')} · Strategy: ${strategyLabels[strategy]||strategy}`,
+        'done');
+      advance({missingStrategy:strategy,missingFilled:filled});
+    },
+    onSkip:()=>{
+      pipelineLog('missing','Missing Values','Step skipped by user.',`${totalMissing} missing cells were not treated.`,'skipped');
+      advance({missingStrategy:'skipped'});
+    }
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 3 — OUTLIERS
+// ─────────────────────────────────────────────────────────
+function renderStepOutliers(content) {
+  const card = makeCard();
+  const outCols = DS.profile.filter(c=>c.isNum&&c.outliers>0&&c.name!==DS.targetCol);
+
+  hdr(card,'sci-red','Step 4 — Outlier Handling','Should we clip or flag extreme values?',
+    outCols.length>0
+    ? `${outCols.length} numeric column${outCols.length>1?'s have':' has'} outliers. Extreme values can skew model learning — here's what to do.`
+    : 'No outlier-heavy columns detected in your dataset.');
+
+  if(outCols.length===0){
+    insight(card,'<strong>No significant outliers found.</strong> All numeric columns look within normal bounds.','green');
+    footer(card,{onNext:()=>{
+      pipelineLog('outliers','Outlier Check','No significant outliers detected — all numeric columns are within normal bounds.',`Checked ${DS.profile.filter(c=>c.isNum).length} numeric column(s).`,'nothing-needed');
+      advance({outlierHandling:'none'});
+    },skipLabel:'',nextLabel:'Continue'});
+    card.querySelector('.skip-link').style.display='none';
+    content.appendChild(card); return;
+  }
+
+  insight(card,`<strong>What are outliers?</strong> Outliers are values far outside the normal range — e.g. an age of 999 or a salary of $0.00. They can confuse the model into learning wrong patterns.`);
+
+  const og=document.createElement('div');og.className='option-grid two-col';
+  og.innerHTML=`
+    <div class="opt-card recommended" id="opt_out_iqr" onclick="selectOpt('out_method','iqr')">
+      <div class="oc-label">IQR Clip</div>
+      <div class="oc-sub">Clips values outside 1.5× the interquartile range to the fence boundaries. Values stay in the dataset but are capped. <strong>Safest choice.</strong></div>
+      <span class="oc-tag">Non-destructive</span>
+    </div>
+    <div class="opt-card" id="opt_out_zscore" onclick="selectOpt('out_method','zscore')">
+      <div class="oc-label">Z-score Flag</div>
+      <div class="oc-sub">Adds a binary flag column marking values beyond 3 standard deviations. Keeps the original values but lets the model know they're unusual.</div>
+      <span class="oc-tag">Adds flag columns</span>
+    </div>
+    <div class="opt-card" id="opt_out_skip" onclick="selectOpt('out_method','skip')">
+      <div class="oc-label">Leave as-is</div>
+      <div class="oc-sub">Skip outlier handling. Use this if your model is tree-based (e.g. Random Forest, XGBoost) since those are naturally outlier-resistant.</div>
+      <span class="oc-tag">No changes</span>
+    </div>`;
+  card.appendChild(og);
+  selectOpt('out_method','iqr');
+
+  const colWrap=document.createElement('div');colWrap.className='col-selector-wrap';
+  colWrap.innerHTML=`<div class="col-selector-label">Columns with outliers — select which to treat</div>
+    <div class="col-chips" id="outColChips">
+    ${outCols.map(c=>`<div class="col-chip issue selected" data-col="${esc(c.name)}" onclick="toggleChip(this)">
+      <span>${esc(c.name)}</span>
+      <span class="cc-dtype">numeric</span>
+      <span style="font-size:0.68rem;color:var(--amber);">${c.outliers} outlier${c.outliers>1?'s':''}</span>
+    </div>`).join('')}
+  </div>`;
+  card.appendChild(colWrap);
+
+  footer(card,{
+    onNext:()=>{
+      const method=window._opts?.out_method||'iqr';
+      const selected=[...document.querySelectorAll('#outColChips .col-chip.selected')].map(el=>el.dataset.col);
+      if(method!=='skip'&&selected.length>0){
+        snap();
+        selected.forEach(cn=>{
+          const ci=DS.profile.find(p=>p.name===cn);if(!ci)return;
+          if(method==='iqr'){
+            const nums=DS.data.map(r=>parseFloat(r[cn])).filter(v=>!isNaN(v));
+            const s=[...nums].sort((a,b)=>a-b);
+            const q1=s[Math.floor(s.length*.25)],q3=s[Math.floor(s.length*.75)];
+            const iqr=q3-q1,lo=q1-1.5*iqr,hi=q3+1.5*iqr;
+            DS.data.forEach(row=>{const v=parseFloat(row[cn]);if(!isNaN(v)){if(v<lo)row[cn]=parseFloat(lo.toFixed(4));else if(v>hi)row[cn]=parseFloat(hi.toFixed(4));}});
+            logOp(`IQR-clipped '${cn}' (bounds: [${lo.toFixed(2)}, ${hi.toFixed(2)}])`);
+          }else if(method==='zscore'){
+            const nums=DS.data.map(r=>parseFloat(r[cn])).filter(v=>!isNaN(v));
+            const mean=nums.reduce((a,b)=>a+b,0)/nums.length;
+            const std=Math.sqrt(nums.reduce((a,b)=>a+(b-mean)**2,0)/nums.length)||1;
+            const flagCol=cn+'_outlier';
+            DS.data.forEach(row=>{const v=parseFloat(row[cn]);row[flagCol]=(!isNaN(v)&&Math.abs((v-mean)/std)>3)?1:0;});
+            if(!DS.columns.includes(flagCol))DS.columns.push(flagCol);
+            logOp(`Z-score flagged outliers in '${cn}' — '${flagCol}'`);
+          }
+        });
+        DS.profile=profileCols(DS.data,DS.columns);
+        toast(`Outliers handled (${method})`,'','ok');
+        const methodLabel = method==='iqr'?'IQR clipping (1.5× IQR bounds)':method==='zscore'?'Z-score flagging (3σ threshold)':'skipped';
+        pipelineLog('outliers','Outlier Handling',
+          `${methodLabel} applied to ${selected.length} column${selected.length!==1?'s':''}: ${selected.join(', ')}.`,
+          `Method: ${methodLabel} · Columns treated: ${selected.join(', ')}`,
+          'done');
+      } else {
+        pipelineLog('outliers','Outlier Handling',
+          method==='skip'?`Outliers left as-is — tree-based models handle them naturally.`:`No columns selected for treatment.`,
+          `${outCols.length} outlier column(s) were not modified.`,
+          'skipped');
+      }
+      advance({outlierMethod:method,outlierCols:selected});
+    },
+    onSkip:()=>{
+      pipelineLog('outliers','Outlier Handling','Step skipped by user.',`${outCols.length} outlier column(s) were not treated.`,'skipped');
+      advance({outlierHandling:'skipped'});
+    }
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 4 — TRANSFORM
+// ─────────────────────────────────────────────────────────
+function renderStepTransform(content) {
+  const card = makeCard();
+  const numCols = DS.profile.filter(c=>c.isNum&&c.name!==DS.targetCol);
+
+  hdr(card,'sci-amber','Step 5 — Feature Transformation','Should we scale or transform numeric columns?',
+    'Scaling puts all numeric columns on the same playing field. Some models need this to work properly.');
+
+  insight(card,`<strong>Do I need this?</strong> Models like SVM, KNN, and logistic regression require scaling. Tree-based models (Random Forest, XGBoost) do not — but scaling never hurts.`);
+
+  if(numCols.length===0){
+    insight(card,'No numeric columns available for transformation.','');
+    footer(card,{onNext:()=>{
+      pipelineLog('transform','Feature Transformation','No numeric columns available to transform.',`Dataset has no numeric features to scale.`,'nothing-needed');
+      advance({transformStrategy:'none'});
+    },skipLabel:'',nextLabel:'Continue'});
+    card.querySelector('.skip-link').style.display='none';
+    content.appendChild(card); return;
+  }
+
+  const og=document.createElement('div');og.className='option-grid';
+  og.innerHTML=`
+    <div class="opt-card recommended" id="opt_tr_standard" onclick="selectOpt('tr_method','standard')">
+      <div class="oc-label">StandardScaler</div>
+      <div class="oc-sub">Transforms each column to mean=0, std=1. Best general-purpose choice. Works well with most models.</div>
+      <span class="oc-tag">z = (x - μ) / σ</span>
+    </div>
+    <div class="opt-card" id="opt_tr_minmax" onclick="selectOpt('tr_method','minmax')">
+      <div class="oc-label">MinMaxScaler</div>
+      <div class="oc-sub">Scales each column to [0, 1] range. Good when you need values bounded between 0 and 1.</div>
+      <span class="oc-tag">(x - min) / (max - min)</span>
+    </div>
+    <div class="opt-card" id="opt_tr_log" onclick="selectOpt('tr_method','log')">
+      <div class="oc-label">Log Transform</div>
+      <div class="oc-sub">Applies log(x+1) to reduce right-skewed distributions. Useful for price, income, count columns.</div>
+      <span class="oc-tag">Reduces skewness</span>
+    </div>
+    <div class="opt-card" id="opt_tr_none" onclick="selectOpt('tr_method','none')">
+      <div class="oc-label">Skip transformation</div>
+      <div class="oc-sub">Keep numeric columns as-is. Fine for tree-based models or if your data is already normalized.</div>
+      <span class="oc-tag">No changes</span>
+    </div>`;
+  card.appendChild(og);
+  selectOpt('tr_method','standard');
+
+  const colWrap=document.createElement('div');colWrap.className='col-selector-wrap';
+  colWrap.innerHTML=`<div class="col-selector-label">Select columns to transform</div>
+    <div class="col-chips" id="trColChips">
+    ${numCols.map(c=>`<div class="col-chip selected" data-col="${esc(c.name)}" onclick="toggleChip(this)">
+      <span>${esc(c.name)}</span>
+      <span class="cc-dtype">numeric</span>
+    </div>`).join('')}
+  </div>`;
+  card.appendChild(colWrap);
+
+  footer(card,{
+    onNext:()=>{
+      const method=window._opts?.tr_method||'none';
+      const selected=[...document.querySelectorAll('#trColChips .col-chip.selected')].map(el=>el.dataset.col);
+      if(method!=='none'&&selected.length>0){
+        snap();
+        selected.forEach(cn=>{
+          const nums=DS.data.map(r=>parseFloat(r[cn])).filter(v=>!isNaN(v));
+          if(!nums.length)return;
+          if(method==='standard'){
+            const mean=nums.reduce((a,b)=>a+b,0)/nums.length;
+            const std=Math.sqrt(nums.reduce((a,b)=>a+(b-mean)**2,0)/nums.length)||1;
+            DS.data.forEach(row=>{const v=parseFloat(row[cn]);if(!isNaN(v))row[cn]=parseFloat(((v-mean)/std).toFixed(6));});
+            logOp(`StandardScaler applied to '${cn}'`);
+          }else if(method==='minmax'){
+            const mn=Math.min(...nums),mx=Math.max(...nums),rng=mx-mn||1;
+            DS.data.forEach(row=>{const v=parseFloat(row[cn]);if(!isNaN(v))row[cn]=parseFloat(((v-mn)/rng).toFixed(6));});
+            logOp(`MinMaxScaler applied to '${cn}' — [0,1]`);
+          }else if(method==='log'){
+            DS.data.forEach(row=>{const v=parseFloat(row[cn]);if(!isNaN(v)&&v>=-1)row[cn]=parseFloat(Math.log(v+1).toFixed(6));});
+            logOp(`Log(x+1) transform applied to '${cn}'`);
+          }
+        });
+        DS.profile=profileCols(DS.data,DS.columns);
+        toast(`Transformation applied (${method})`,'','ok');
+        const trLabel = {standard:'StandardScaler (mean=0, std=1)',minmax:'MinMaxScaler — [0,1]',log:'Log(x+1) transform'};
+        pipelineLog('transform','Feature Transformation',
+          `${trLabel[method]||method} applied to ${selected.length} column${selected.length!==1?'s':''}: ${selected.join(', ')}.`,
+          `Method: ${trLabel[method]||method} · Columns: ${selected.join(', ')}`,
+          'done');
+      } else {
+        pipelineLog('transform','Feature Transformation',
+          method==='none'?'No transformation applied — columns kept as original values.':'No columns selected for transformation.',
+          `${numCols.length} numeric column(s) left unchanged.`,
+          'skipped');
+      }
+      advance({transformMethod:method,transformCols:selected});
+    },
+    onSkip:()=>{
+      pipelineLog('transform','Feature Transformation','Step skipped by user.',`${numCols.length} numeric column(s) left unchanged.`,'skipped');
+      advance({transformStrategy:'skipped'});
+    }
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 5 — ENCODE
+// ─────────────────────────────────────────────────────────
+function renderStepEncode(content) {
+  const card = makeCard();
+  const catCols = DS.profile.filter(c=>!c.isNum&&c.name!==DS.targetCol&&c.nuniq<=50);
+
+  hdr(card,'sci-purple','Step 6 — Encode Categoricals','Text columns need to become numbers',
+    catCols.length>0
+    ? `${catCols.length} categorical column${catCols.length>1?'s need':' needs'} encoding. Machine learning models only understand numbers — not text.`
+    : 'No categorical columns found that need encoding.');
+
+  if(catCols.length===0){
+    insight(card,'<strong>No categorical columns to encode.</strong> All columns are already numeric.','green');
+    footer(card,{onNext:()=>{
+      pipelineLog('encode','Categorical Encoding','No categorical columns found — all features are already numeric.',`Dataset is fully numeric, no encoding needed.`,'nothing-needed');
+      advance({encodeHandled:'none'});
+    },skipLabel:'',nextLabel:'Continue'});
+    card.querySelector('.skip-link').style.display='none';
+    content.appendChild(card); return;
+  }
+
+  insight(card,`<strong>How encoding works:</strong> We convert text values like "Male/Female" or "Red/Green/Blue" into numbers that models can learn from.`);
+
+  const og=document.createElement('div');og.className='option-grid';
+  og.innerHTML=`
+    <div class="opt-card recommended" id="opt_enc_label" onclick="selectOpt('enc_method','label')">
+      <div class="oc-label">Label Encoding</div>
+      <div class="oc-sub">Maps each unique text value to an integer (e.g. Cat→0, Dog→1). Fast and simple. Good for tree-based models.</div>
+      <span class="oc-tag">Ordinal assumption</span>
+    </div>
+    <div class="opt-card" id="opt_enc_onehot" onclick="selectOpt('enc_method','onehot')">
+      <div class="oc-label">One-Hot Encoding</div>
+      <div class="oc-sub">Creates a separate binary column for each unique value. Best for linear models. Warning: can create many columns if cardinality is high.</div>
+      <span class="oc-tag">No ordinal assumption</span>
+    </div>
+    <div class="opt-card" id="opt_enc_freq" onclick="selectOpt('enc_method','freq')">
+      <div class="oc-label">Frequency Encoding</div>
+      <div class="oc-sub">Replaces each category with how often it appears in the dataset. Good when frequency carries meaningful signal.</div>
+      <span class="oc-tag">Keeps frequency info</span>
+    </div>`;
+  card.appendChild(og);
+  selectOpt('enc_method','label');
+
+  const ccArea=document.createElement('div');ccArea.className='col-config-area';
+  ccArea.innerHTML=`<div class="col-selector-label" style="margin-bottom:10px;">Per-column encoding — select which to encode</div>`+
+    catCols.map(c=>`<div class="col-config-card">
+      <div>
+        <div class="ccc-name">${esc(c.name)}</div>
+        <div class="ccc-info">${c.nuniq} unique values · ${c.missing} missing</div>
+      </div>
+      <input type="checkbox" class="enc-checkbox" data-col="${esc(c.name)}" checked style="width:17px;height:17px;accent-color:var(--accent);" />
+    </div>`).join('');
+  card.appendChild(ccArea);
+
+  footer(card,{
+    onNext:()=>{
+      const method=window._opts?.enc_method||'label';
+      const selected=[...document.querySelectorAll('.enc-checkbox:checked')].map(el=>el.dataset.col);
+      if(selected.length>0){
+        snap();
+        const ops=[];
+        selected.forEach(cn=>{
+          const ci=DS.profile.find(p=>p.name===cn);if(!ci||ci.isNum)return;
+          if(method==='label'){
+            const uniq=[...new Set(DS.data.map(r=>r[cn]))];const mp={};uniq.forEach((v,i)=>mp[v]=i);
+            DS.data.forEach(row=>row[cn]=mp[row[cn]]??0);
+            const idx=DS.profile.findIndex(p=>p.name===cn);if(idx>=0){DS.profile[idx].isNum=true;DS.profile[idx].dtype='int';}
+            ops.push(`Label-encoded '${cn}' (${uniq.length} values)`);
+          }else if(method==='onehot'){
+            const uniq=[...new Set(DS.data.map(r=>r[cn]))].slice(0,20);
+            uniq.forEach(v=>{const nc=cn+'_'+String(v).replace(/\s+/g,'_');DS.data.forEach(row=>row[nc]=row[cn]===v?1:0);if(!DS.columns.includes(nc))DS.columns.push(nc);});
+            DS.data.forEach(row=>delete row[cn]);DS.columns=DS.columns.filter(c=>c!==cn);DS.profile=DS.profile.filter(p=>p.name!==cn);
+            ops.push(`One-hot encoded '${cn}' — ${uniq.length} columns`);
+          }else if(method==='freq'){
+            const freq={};DS.data.forEach(row=>{freq[row[cn]]=(freq[row[cn]]||0)+1;});const total=DS.data.length;
+            DS.data.forEach(row=>row[cn]=parseFloat((freq[row[cn]]/total).toFixed(6)));
+            const idx=DS.profile.findIndex(p=>p.name===cn);if(idx>=0){DS.profile[idx].isNum=true;DS.profile[idx].dtype='float';}
+            ops.push(`Frequency-encoded '${cn}'`);
+          }
+        });
+        DS.profile=profileCols(DS.data,DS.columns);
+        ops.forEach(o=>logOp(o));
+        toast(`${selected.length} column${selected.length>1?'s':''} encoded`,'','ok');
+        const encLabel = {label:'Label Encoding (text → integer)',onehot:'One-Hot Encoding (binary columns per value)',freq:'Frequency Encoding (value → proportion)'};
+        pipelineLog('encode','Categorical Encoding',
+          `${encLabel[method]||method} applied to ${selected.length} column${selected.length!==1?'s':''}: ${selected.join(', ')}.`,
+          `Method: ${encLabel[method]||method} · Columns: ${selected.join(', ')}`,
+          'done');
+      } else {
+        pipelineLog('encode','Categorical Encoding','No columns selected for encoding.',`${catCols.length} categorical column(s) were skipped.`,'skipped');
+      }
+      advance({encodeMethod:method,encodedCols:selected});
+    },
+    onSkip:()=>{
+      pipelineLog('encode','Categorical Encoding','Step skipped by user.',`${catCols.length} categorical column(s) were not encoded.`,'skipped');
+      advance({encodeHandled:'skipped'});
+    }
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 6 — REDUCE
+// ─────────────────────────────────────────────────────────
+function renderStepReduce(content) {
+  const card = makeCard();
+  const numCols = DS.profile.filter(c=>c.isNum&&c.name!==DS.targetCol);
+
+  hdr(card,'sci-green','Step 7 — Dimensionality Reduction','Do we need fewer features?',
+    `You have ${numCols.length} numeric feature column${numCols.length!==1?'s':''}. Reduction removes redundant or low-information columns.`);
+
+  insight(card,`<strong>When does this help?</strong> If you have many correlated or near-zero-variance columns, reducing them can speed up training and sometimes improve accuracy.`);
+
+  const og=document.createElement('div');og.className='option-grid';
+  og.innerHTML=`
+    <div class="opt-card" id="opt_rd_none" onclick="selectOpt('rd_method','none')">
+      <div class="oc-label">No reduction</div>
+      <div class="oc-sub">Keep all current columns. Fine when you don't have many features or want to let the model decide what's important.</div>
+      <span class="oc-tag">Recommended for &lt;20 features</span>
+    </div>
+    <div class="opt-card" id="opt_rd_corr" onclick="selectOpt('rd_method','corr')">
+      <div class="oc-label">Drop highly correlated</div>
+      <div class="oc-sub">Removes one column from each pair with correlation ≥ 0.90. Eliminates redundant information.</div>
+      <span class="oc-tag">Threshold: 0.90</span>
+    </div>
+    <div class="opt-card" id="opt_rd_var" onclick="selectOpt('rd_method','var')">
+      <div class="oc-label">Variance threshold</div>
+      <div class="oc-sub">Drops columns where nearly all values are the same (variance &lt; 0.01). These columns tell the model nothing.</div>
+      <span class="oc-tag">Drops near-constant cols</span>
+    </div>
+    <div class="opt-card" id="opt_rd_pca" onclick="selectOpt('rd_method','pca')">
+      <div class="oc-label">PCA</div>
+      <div class="oc-sub">Compresses all numeric columns into N principal components sorted by variance explained. Powerful but reduces interpretability.</div>
+      <span class="oc-tag">Loses column names</span>
+    </div>`;
+  card.appendChild(og);
+  selectOpt('rd_method', numCols.length > 15 ? 'corr' : 'none');
+
+  const pcaWrap=document.createElement('div');pcaWrap.id='pcaWrap';pcaWrap.style.display='none';
+  pcaWrap.innerHTML=`<div class="slider-wrap" style="padding:0 28px;margin-top:16px;">
+    <div class="col-selector-label">Number of PCA components</div>
+    <div class="slider-row">
+      <input type="range" class="wz-slider" id="pcaN" min="1" max="${Math.min(numCols.length,20)}" value="3" oninput="document.getElementById('pcaVal').textContent=this.value">
+      <span class="slider-val" id="pcaVal">3</span>
+    </div>
+    <div class="slider-hint">Keeping 3 components will explain most of the variance in most datasets.</div>
+  </div>`;
+  card.appendChild(pcaWrap);
+
+  og.querySelectorAll('.opt-card').forEach(el=>{
+    el.addEventListener('click',()=>{
+      pcaWrap.style.display=(window._opts?.rd_method==='pca')?'':'none';
+    });
+  });
+
+  footer(card,{
+    onNext:()=>{
+      const method=window._opts?.rd_method||'none';
+      if(method!=='none'&&numCols.length>0){
+        snap();
+        if(method==='corr'){
+          const threshold=0.9;const toDrop=new Set();
+          for(let i=0;i<numCols.length;i++)for(let j=i+1;j<numCols.length;j++){
+            if(toDrop.has(numCols[j].name))continue;
+            const xi=DS.data.map(r=>parseFloat(r[numCols[i].name])).filter(v=>!isNaN(v));
+            const yi=DS.data.map(r=>parseFloat(r[numCols[j].name])).filter(v=>!isNaN(v));
+            if(xi.length<2||xi.length!==yi.length)continue;
+            const mx=xi.reduce((a,b)=>a+b,0)/xi.length,my=yi.reduce((a,b)=>a+b,0)/yi.length;
+            const num=xi.reduce((a,b,k)=>a+(b-mx)*(yi[k]-my),0);
+            const den=Math.sqrt(xi.reduce((a,b)=>a+(b-mx)**2,0)*yi.reduce((a,b)=>a+(b-my)**2,0));
+            if(den&&Math.abs(num/den)>=threshold)toDrop.add(numCols[j].name);
+          }
+          [...toDrop].forEach(cn=>{DS.data.forEach(r=>delete r[cn]);DS.columns=DS.columns.filter(c=>c!==cn);});
+          DS.profile=profileCols(DS.data,DS.columns);
+          logOp(`Dropped ${toDrop.size} highly correlated column(s): ${[...toDrop].join(', ')}`);
+          toast(`Dropped ${toDrop.size} correlated columns`,'','ok');
+        }else if(method==='var'){
+          const dropped=[];
+          numCols.forEach(ci=>{
+            const nums=DS.data.map(r=>parseFloat(r[ci.name])).filter(v=>!isNaN(v));
+            if(!nums.length)return;
+            const mean=nums.reduce((a,b)=>a+b,0)/nums.length;
+            const variance=nums.reduce((a,b)=>a+(b-mean)**2,0)/nums.length;
+            if(variance<0.01)dropped.push(ci.name);
+          });
+          dropped.forEach(cn=>{DS.data.forEach(r=>delete r[cn]);DS.columns=DS.columns.filter(c=>c!==cn);});
+          DS.profile=profileCols(DS.data,DS.columns);
+          logOp(`Variance threshold: dropped ${dropped.length} near-constant column(s)`);
+          toast(`Dropped ${dropped.length} low-variance columns`,'','ok');
+        }else if(method==='pca'){
+          const n=parseInt(document.getElementById('pcaN')?.value||3);
+          const nc=DS.profile.filter(c=>c.isNum&&c.name!==DS.targetCol);
+          if(nc.length>=n){
+            const res=runPCA(DS.data,nc.map(c=>c.name),n);
+            nc.forEach(({name:cn})=>{DS.data.forEach(r=>{delete r[cn];});DS.columns=DS.columns.filter(c=>c!==cn);});
+            DS.data.forEach((r,i)=>{res.scores[i].forEach((v,k)=>{r['PC'+(k+1)]=parseFloat(v.toFixed(6));});});
+            for(let k=1;k<=n;k++)DS.columns.push('PC'+k);
+            DS.profile=profileCols(DS.data,DS.columns);
+            const ev=res.explained.map(x=>(x*100).toFixed(1)+'%').join(', ');
+            logOp(`PCA: ${nc.length} numeric columns -> ${n} components (variance explained: ${ev}; total ${(res.explained.reduce((a,b)=>a+b,0)*100).toFixed(1)}%)`);
+            toast(`PCA applied — ${n} components retained`,'','ok');
+          }
+        }
+      }
+      advance({reduceMethod:method});
+      setWf('choose_dimensionality_reduction','done');setWf('apply_dimensionality_reduction','done');
+      const rdLabel = {none:'No reduction — all features kept',corr:'Dropped highly correlated columns (≥0.90)',var:'Variance threshold — dropped near-constant columns',pca:'PCA applied — columns compressed into principal components'};
+      pipelineLog('reduce','Dimensionality Reduction',
+        method==='none'
+          ? `No reduction applied — all ${DS.columns.filter(c=>c!==DS.targetCol).length} feature columns kept.`
+          : `${rdLabel[method]||method}. Dataset now has ${DS.columns.length} column(s).`,
+        `Method: ${rdLabel[method]||method} · Final columns: ${DS.columns.length}`,
+        method==='none'?'skipped':'done');
+    },
+    onSkip:()=>{
+      pipelineLog('reduce','Dimensionality Reduction','Step skipped by user.',`All ${DS.columns.length} columns were kept.`,'skipped');
+      advance({reduceMethod:'skipped'});
+    }
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 7 — SPLIT
+// ─────────────────────────────────────────────────────────
+function updateSplitCounts(v){
+  const pct=parseInt(v), n=DS.data.length, nTest=Math.round(n*pct/100);
+  document.getElementById('splitPct').textContent=pct+'%';
+  document.getElementById('trainPct').textContent=(100-pct)+'%';
+  document.getElementById('testPctLbl').textContent=pct+'%';
+  document.getElementById('trainRows').textContent=n-nTest;
+  document.getElementById('testRows').textContent=nTest;
+}
+function renderStepSplit(content) {
+  const card = makeCard();
+  hdr(card,'sci-green','Step 8 — Train / Test Split','How should we divide the dataset for evaluation?',
+    'Splitting your data into training and test sets lets you measure how well the model performs on unseen data.');
+
+  insight(card,`<strong>Why split?</strong> If you train and evaluate on the same data, the model appears perfect but fails on new data. The test set simulates "real world" unseen examples.`);
+
+  const sw=document.createElement('div');sw.className='slider-wrap';
+  sw.innerHTML=`<div class="col-selector-label">Test set size</div>
+    <div class="slider-row">
+      <input type="range" class="wz-slider" id="splitSlider" min="10" max="40" value="20"
+        oninput="updateSplitCounts(this.value)">
+      <span class="slider-val" id="splitPct">20%</span>
+    </div>
+    <div class="slider-hint" style="display:flex;gap:16px;margin-top:12px;">
+      <span>Train set: <strong id="trainPct">80%</strong> (<span id="trainRows">${DS.data.length-Math.round(DS.data.length*0.2)}</span> rows)</span>
+      <span>Test set: <strong id="testPctLbl">20%</strong> (<span id="testRows">${Math.round(DS.data.length*0.2)}</span> rows)</span>
+    </div>`;
+  card.appendChild(sw);
+
+  const og=document.createElement('div');og.className='option-grid two-col';
+  og.innerHTML=`
+    <div class="opt-card" style="cursor:default;">
+      <div class="oc-label">Random seed</div>
+      <div class="oc-sub">Ensures the same split every time you run it.</div>
+      <input class="wz-input" id="seedInput" type="number" value="42" min="0" style="margin-top:10px;width:100px;" />
+    </div>
+    <div class="opt-card" id="opt_st_yes" onclick="selectOpt('stratify',DS.taskType==='classification'?'yes':'no')">
+      <div class="oc-label">Stratify by target</div>
+      <div class="oc-sub">Keeps the same class ratio in both splits. Strongly recommended for classification. ${DS.taskType!=='classification'?'<em>Not applicable for regression.</em>':''}</div>
+      ${DS.taskType==='classification'?'<span class="oc-tag" style="background:rgba(46,196,160,0.14);color:var(--green);">Enabled</span>':'<span class="oc-tag">Not applicable</span>'}
+    </div>`;
+  card.appendChild(og);
+  selectOpt('stratify', DS.taskType==='classification'?'yes':'no');
+
+  footer(card,{
+    onNext:()=>{
+      const pct=parseInt(document.getElementById('splitSlider').value);
+      const seed=parseInt(document.getElementById('seedInput').value)||42;
+      const rng=mulberry32(seed);
+      const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+      const stratified = DS.taskType==='classification' && DS.targetCol && DS.columns.includes(DS.targetCol) && window._opts?.stratify==='yes';
+      let train, test;
+      if(stratified){
+        // per-class split so both sides keep the target's class ratio
+        const groups={};
+        DS.data.forEach(r=>{const k=String(r[DS.targetCol]);(groups[k]=groups[k]||[]).push(r);});
+        train=[];test=[];
+        Object.values(groups).forEach(g=>{
+          const gs=shuffle(g), nt=Math.round(gs.length*pct/100);
+          test.push(...gs.slice(0,nt)); train.push(...gs.slice(nt));
+        });
+        train=shuffle(train); test=shuffle(test);
+      }else{
+        const arr=shuffle(DS.data), nTest=Math.round(arr.length*pct/100);
+        train=arr.slice(nTest); test=arr.slice(0,nTest);
+      }
+      [train,test].forEach((rows,idx)=>{
+        const label=idx===0?'train':'test';
+        const cols=DS.columns;
+        const csv=[cols.join(','),...rows.map(r=>cols.map(c=>{const v=r[c]??'';return String(v).includes(',')||String(v).includes('"')?`"${String(v).replace(/"/g,'""')}"`:v;}).join(','))].join('\n');
+        const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`dataset_${label}.csv`;a.click();
+      });
+      logOp(`Split: ${train.length} train + ${test.length} test (${pct}% test, seed ${seed}${stratified?', stratified by '+DS.targetCol:''})`);
+      toast(`Split complete — train:${train.length} / test:${test.length}`,'','ok');
+      pipelineLog('split','Train / Test Split',
+        `Dataset split into ${train.length} training rows and ${test.length} test rows (${100-pct}% / ${pct}% split, seed ${seed}).`,
+        `Train: ${train.length} rows · Test: ${test.length} rows · Test size: ${pct}% · Seed: ${seed}`,
+        'done');
+      advance({splitPct:pct,splitSeed:seed});
+    },
+    onSkip:()=>{
+      pipelineLog('split','Train / Test Split','Split step skipped — full dataset will be used for training.',`No train/test split was performed.`,'skipped');
+      advance({splitHandled:'skipped'});
+    },
+    nextLabel:'Split & Download CSVs'
+  });
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// STEP 8 — REVIEW
+// ─────────────────────────────────────────────────────────
+function renderStepReview(content) {
+  const card = makeCard();
+  hdr(card,'sci-green','Final Step — Review & Export','Your preprocessing pipeline is complete.',
+    'Here\'s a summary of everything that was applied to your dataset.');
+
+  const rawP = DS.rawProfile;
+  const curP = DS.profile;
+  const rawMissing=rawP.reduce((a,c)=>a+c.missing,0);
+  const curMissing=curP.reduce((a,c)=>a+c.missing,0);
+  const rawDupes=countDuplicates(DS.rawData);
+  const curDupes=countDuplicates(DS.data);
+  const rawOut=rawP.filter(c=>c.outliers>0).length;
+  const curOut=curP.filter(c=>c.outliers>0).length;
+  const rawCat=rawP.filter(c=>!c.isNum).length;
+  const curCat=curP.filter(c=>!c.isNum).length;
+
+  function cls(b,a,lb=true){return a===b?'same':((lb?a<b:a>b)?'better':'worse');}
+  function interp(m,b,a){
+    if(m==='rows')return a<b?`${b-a} rows removed during cleaning.`:`Row count unchanged.`;
+    if(m==='cols')return a<b?`${b-a} columns dropped (reduction/encoding).`:a>b?`${a-b} new columns created.`:'Column count unchanged.';
+    if(m==='missing')return a===0?'All missing values resolved.':a<b?`${b-a} cells filled. ${a} remain.`:'No change to missing values.';
+    if(m==='dupes')return a===0&&b>0?'All duplicates removed.':a===0?'No duplicates found.':'Duplicates still present.';
+    if(m==='outliers')return a<b?`Outlier columns reduced by ${b-a}.`:a===0?'No outlier columns.':'Outliers remain in dataset.';
+    if(m==='cats')return a<b?`${b-a} columns encoded to numeric.`:'No encoding applied.';
+    return '';
+  }
+
+  const rows=[
+    {m:'rows',l:'Rows',b:DS.rawData.length,a:DS.data.length,lb:false},
+    {m:'cols',l:'Columns',b:DS.rawColumns.length,a:DS.columns.length,lb:false},
+    {m:'missing',l:'Missing cells',b:rawMissing,a:curMissing,lb:true},
+    {m:'dupes',l:'Duplicate rows',b:rawDupes,a:curDupes,lb:true},
+    {m:'outliers',l:'Outlier columns',b:rawOut,a:curOut,lb:true},
+    {m:'cats',l:'Categorical cols',b:rawCat,a:curCat,lb:true},
+  ];
+
+  const stbl=document.createElement('div');stbl.className='stats-table-wrap';
+  stbl.innerHTML=`<table class="stats-tbl">
+    <thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Interpretation</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr>
+      <td class="stt-metric">${r.l}</td>
+      <td class="stt-before">${r.b.toLocaleString()}</td>
+      <td class="stt-after ${cls(r.b,r.a,r.lb)}">${r.a.toLocaleString()}</td>
+      <td class="stt-interp">${interp(r.m,r.b,r.a)}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+  card.appendChild(stbl);
+
+  if(DS.changeLog.length>0){
+    const sg=document.createElement('div');sg.className='summary-grid';
+    sg.innerHTML=`<div class="sum-card">
+      <div class="sum-label">Operations Applied</div>
+      <div class="sum-ops">${DS.changeLog.map(op=>`<div class="sum-op">${esc(op.msg)}</div>`).join('')}</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Pipeline Decisions</div>
+      <div class="sum-ops">
+        ${DS.decisions.missingStrategy?`<div class="sum-op">Missing: ${DS.decisions.missingStrategy}</div>`:''}
+        ${DS.decisions.outlierMethod?`<div class="sum-op">Outliers: ${DS.decisions.outlierMethod}</div>`:''}
+        ${DS.decisions.transformMethod?`<div class="sum-op">Transform: ${DS.decisions.transformMethod}</div>`:''}
+        ${DS.decisions.encodeMethod?`<div class="sum-op">Encoding: ${DS.decisions.encodeMethod}</div>`:''}
+        ${DS.decisions.reduceMethod?`<div class="sum-op">Reduction: ${DS.decisions.reduceMethod}</div>`:''}
+        ${DS.decisions.splitPct?`<div class="sum-op">Split: ${DS.decisions.splitPct}% test</div>`:''}
+      </div>
+    </div>`;
+    card.appendChild(sg);
+  }
+
+  const wfLabel=document.createElement('div');
+  wfLabel.style.cssText='padding:0 28px;margin-top:24px;font-size:.7rem;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;';
+  wfLabel.textContent='Workflow Execution Trace';
+  card.appendChild(wfLabel);
+  renderWfTrace(card);
+
+  const ef=document.createElement('div');ef.className='sc-footer';
+  ef.style.borderTop='1px solid var(--border)';ef.style.marginTop='24px';ef.style.padding='24px 28px';
+  ef.style.display='flex';ef.style.gap='12px';ef.style.flexWrap='wrap';
+  ef.innerHTML=`
+    <button class="btn-ghost" onclick="exportCSV()">Export cleaned CSV</button>
+    <button class="btn-green" onclick="sendToTrainPage()">Send to AutoML Trainer →</button>
+    <button class="btn-ghost" onclick="restartWizard()" style="margin-left:auto;">Start over</button>`;
+  card.appendChild(ef);
+
+  setWf('choose_preprocessing','done',buildPrepDetail());
+  setWf('preprocess_data','done',`<div class="wf-dl">Operations applied</div><ul>${DS.changeLog.map(l=>`<li>${esc(l.msg)}</li>`).join('')}</ul>`);
+  setWf('choose_feature_engineering','done');setWf('apply_feature_engineering','done');
+
+  savePipelineLog();
+
+  content.appendChild(card);
+}
+
+// ─────────────────────────────────────────────────────────
+// WORKFLOW TRACE
+// ─────────────────────────────────────────────────────────
+function setWf(id,state,detail=''){DS.wfState[id]=state;if(detail)DS.wfDetails[id]=detail;}
+
+function buildPrepDetail(){
+  const d=DS.decisions;
+  const lines=[];
+  if(d.removeDuplicates==='yes')lines.push('Removed duplicate rows');
+  if(d.missingStrategy&&d.missingStrategy!=='skipped')lines.push(`Missing values: ${d.missingStrategy} strategy`);
+  if(d.outlierMethod&&d.outlierMethod!=='skip')lines.push(`Outliers: ${d.outlierMethod} method`);
+  if(d.transformMethod&&d.transformMethod!=='none')lines.push(`Transform: ${d.transformMethod}`);
+  if(d.encodeMethod)lines.push(`Encoding: ${d.encodeMethod}`);
+  if(d.reduceMethod&&d.reduceMethod!=='none')lines.push(`Reduction: ${d.reduceMethod}`);
+  return `<div class="wf-dl">Selected operations</div><ul>${lines.map(l=>`<li>${l}</li>`).join('')||'<li>No operations selected</li>'}</ul><div class="wf-dl">Reasons</div><ul><li>Based on dataset profile analysis</li>${DS.targetCol?`<li>Target: ${DS.targetCol} (${DS.taskType})</li>`:''}</ul>`;
+}
+
+function renderWfTrace(container) {
+  const wrap = document.createElement('div'); wrap.className = 'wf-trace';
+
+  function buildStep(s, isTraining) {
+    const state = DS.wfState[s.id] || 'pending';
+    const detail = DS.wfDetails[s.id] || '';
+    const icon = state==='done' ? '✓' : state==='active' ? '●' : '○';
+    const displayState = (isTraining && state==='pending') ? 'awaiting' : state;
+    const badgeText = displayState === 'awaiting' ? 'awaiting training' : displayState;
+    const stepClass = displayState === 'awaiting' ? 'st-awaiting' : `st-${state}`;
+    return `<div class="wf-step ${stepClass}" onclick="this.classList.toggle('open')">
+      <div class="wf-icon">${icon}</div>
+      <div class="wf-body">
+        <div class="wf-row">
+          <div class="wf-name">${s.id}</div>
+          <span class="wf-badge">${badgeText}</span>
+        </div>
+        <div class="wf-desc">${s.desc}</div>
+        ${detail ? `<div class="wf-detail">${detail}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  const phaseALabel = `<div class="wf-phase-label">
+    <div class="wf-phase-pill wf-phase-pill--prep">Phase 1 — Preprocessing <span class="wf-phase-scope">Handled by this wizard</span></div>
+  </div>`;
+  const phaseASteps = WF_STEPS_PREP.map(s => buildStep(s, false)).join('');
+
+  const phaseBLabel = `<div class="wf-phase-label" style="margin-top:14px;">
+    <div class="wf-phase-pill wf-phase-pill--train">Phase 2 — AutoML Training <span class="wf-phase-scope">Runs in the AutoML Trainer after you export</span></div>
+    <div class="wf-phase-note">These steps run automatically when you click <strong>Send to AutoML Trainer →</strong>. They are not errors — they are waiting for training to begin.</div>
+  </div>`;
+  const phaseBSteps = WF_STEPS_TRAIN.map(s => buildStep(s, true)).join('');
+
+  wrap.innerHTML = phaseALabel + phaseASteps + phaseBLabel + phaseBSteps;
+  container.appendChild(wrap);
+}
+
+// ─────────────────────────────────────────────────────────
+// SHARED UTILITIES
+// ─────────────────────────────────────────────────────────
+window._opts = {};
+function selectOpt(key, val) {
+  if(!window._opts) window._opts={};
+  window._opts[key]=val;
+  document.querySelectorAll('.opt-card').forEach(el=>{
+    if(el.getAttribute('onclick')?.includes(`'${key}'`)){
+      const matches = el.getAttribute('onclick')?.includes(`'${val}'`);
+      el.classList.toggle('selected',matches);
+    }
+  });
+}
+
+function toggleChip(el){
+  el.classList.toggle('selected');
+}
+
+function renderPreview(card, rows, columns) {
+  if(!rows.length)return;
+  const wrap=document.createElement('div');wrap.className='preview-wrap';
+  const cols=columns.slice(0,12);
+  wrap.innerHTML=`<table class="preview-tbl">
+    <thead><tr><th class="td-idx">#</th>${cols.map(c=>`<th class="${c===DS.targetCol?'th-target':''}">${esc(c)}</th>`).join('')}${columns.length>12?'<th>…</th>':''}</tr></thead>
+    <tbody>${rows.map((row,i)=>`<tr><td class="td-idx">${i+1}</td>${cols.map(c=>{const v=row[c];const isNull=v===''||v==null||String(v).toLowerCase()==='nan';return`<td class="${isNull?'td-null':c===DS.targetCol?'td-target':''}">${isNull?'<em>null</em>':esc(v)}</td>`;}).join('')}${columns.length>12?'<td class="td-null">…</td>':''}</tr>`).join('')}</tbody>
+  </table>`;
+  card.appendChild(wrap);
+}
+
+function countDuplicates(rows){const seen=new Set();let n=0;rows.forEach(r=>{const k=JSON.stringify(Object.values(r));seen.has(k)?n++:seen.add(k);});return n;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function exportCSV(){
+  const cols=DS.columns;
+  const csv=[cols.join(','),...DS.data.map(r=>cols.map(c=>{const v=r[c]??'';return String(v).includes(',')||String(v).includes('"')?`"${String(v).replace(/"/g,'""')}"`:v;}).join(','))].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=(DS.file?.name?.replace(/\.[^.]+$/,'')||'dataset')+'_cleaned.csv';a.click();
+  toast('Exported','Cleaned CSV saved.','ok');
+}
+
+function sendToTrain(){ sendToTrainPage(); }
+
+function restartWizard(){
+  currentStep=0;DS.decisions={};DS.changeLog=[];DS.history=[];
+  DS.data=DS.rawData.map(r=>({...r}));DS.columns=[...DS.rawColumns];
+  DS.profile=profileCols(DS.data,DS.columns);
+  WF_STEPS.forEach(s=>{DS.wfState[s.id]='pending';DS.wfDetails[s.id]='';});
+  window._opts={};
+  renderStepTracker();renderCurrentStep();
+}
+
+// ─────────────────────────────────────────────────────────
+// FILE LOADING
+// ─────────────────────────────────────────────────────────
+async function loadFile(file) {
+  DS.file=file;
+  const ext=file.name.split('.').pop().toLowerCase();
+  let parsed;
+  try{
+    if(ext==='csv'||ext==='txt'){const t=await file.text();parsed=parseCSV(t);}
+    else if(ext==='tsv'){const t=await file.text();parsed=parseTSV(t);}
+    else if(ext==='json'){const t=await file.text();let j;try{j=JSON.parse(t);}catch{toast('Parse error','Invalid JSON.','err');return;}
+      if(Array.isArray(j)&&j.length)parsed={columns:Object.keys(j[0]),rows:j};else{toast('JSON','Expected array of objects.','warn');return;}}
+    else if(ext==='xlsx'||ext==='xls'){toast('Excel files','Please convert to CSV first, or use the server-side loader.','warn');return;}
+    else{toast('Unsupported',`.${ext} not supported.`,'err');return;}
+  }catch(e){toast('Error',e.message,'err');return;}
+  if(!parsed?.rows?.length){toast('Empty','No data rows found.','warn');return;}
+
+  DS.rawData=parsed.rows;DS.rawColumns=[...parsed.columns];
+  DS.data=parsed.rows.map(r=>({...r}));DS.columns=[...parsed.columns];
+  DS.rawProfile=profileCols(DS.data,DS.columns);
+  DS.profile=profileCols(DS.data,DS.columns);
+  DS.targetCol=detectTarget(parsed.columns,DS.data);
+  DS.taskType=detectTask(DS.targetCol,DS.data,DS.rawProfile);
+
+  document.getElementById('uploadSection').style.display='none';
+  document.getElementById('wizard').classList.add('visible');
+  currentStep=0;
+  saveSession();
+  renderStepTracker();
+  renderCurrentStep();
+}
+
+// wire file inputs
+document.getElementById('fileInput').addEventListener('change',e=>{const f=e.target.files?.[0];if(f)loadFile(f);});
+const uz=document.getElementById('uploadZone');
+uz.addEventListener('dragover',e=>{e.preventDefault();uz.classList.add('drag');});
+uz.addEventListener('dragleave',()=>uz.classList.remove('drag'));
+uz.addEventListener('drop',e=>{e.preventDefault();uz.classList.remove('drag');const f=e.dataTransfer.files?.[0];if(f)loadFile(f);});
+
+// restore session on load
+window.addEventListener("DOMContentLoaded", () => {
+  const session = loadSession();
+  if (session && session.data && session.columns && session.data.length) {
+    DS.data    = session.data;
+    DS.columns = session.columns;
+    DS.file    = { name: session.fileName };
+    DS.rawData    = session.data.map(r=>({...r}));
+    DS.rawColumns = [...session.columns];
+    DS.profile    = profileCols(DS.data, DS.columns);
+    DS.rawProfile = profileCols(DS.data, DS.columns);
+    DS.targetCol  = detectTarget(DS.columns, DS.data);
+    DS.taskType   = detectTask(DS.targetCol, DS.data, DS.profile);
+    document.getElementById("uploadSection").style.display = "none";
+    document.getElementById("wizard").classList.add("visible");
+    renderStepTracker();
+    renderCurrentStep();
+    toast("Session Restored", "Your dataset is back", "ok");
+  }
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+  if (confirm("Start fresh? This will remove your current dataset.")) {
+    localStorage.removeItem("dataset_studio_session_v1");
+    localStorage.removeItem("processed_dataset_for_training");
+    location.reload();
+  }
+});
+
+</script>
+</body>
+</html>
