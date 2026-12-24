@@ -66,6 +66,11 @@ Models: `nvidia/nemotron-3.5-lightning-30b-a3b` (default) and `minimaxai/minimax
 | creditcard_fraud.csv | https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud (50,000-row subsample) |
 | german_credit.csv | https://www.kaggle.com/datasets/kabure/german-credit-data-with-risk |
 
+## Notes on reproducibility
+
+- **Commit IDs:** The commit IDs in the result files refer to a private development repository. The code published here may differ from the version used for those runs.
+- **Output folder:** `backend/run_all.py` has a hardcoded Windows path in `RESULT_DIR` (line 75). Before running this script, change it to a folder on your own machine. The analysis and rerun commands above do not call `run_all.py` directly.
+  
 ## Authors
 
 Dharshan Yadav D. K., Leela G. M., Mukilan U., Sudheesh V. Faculty guide: Ms. P. Gomathi. PSG Institute of Technology and Applied Research.
