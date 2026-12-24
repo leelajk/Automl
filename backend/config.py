@@ -18,9 +18,9 @@ for _path in (DATA_DIR, UPLOAD_DIR, ARTIFACTS_DIR, TEMP_DIR):
     _path.mkdir(parents=True, exist_ok=True)
 
 APP_NAME = os.getenv("APP_NAME", "LLM-Supervised Unified AutoML Platform")
-APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
+APP_HOST = os.getenv("APP_HOST", "127.0.0.1")
 APP_PORT = int(os.getenv("APP_PORT", "5000"))
-APP_DEBUG = os.getenv("APP_DEBUG", "true").lower() == "true"
+APP_DEBUG = os.getenv("APP_DEBUG", "false").lower() == "true"
 
 # ── NVIDIA Build (NIM) — free OpenAI-compatible endpoint ─────────────────────
 # Used by build_supervisor_llm(), build_report_llm(), and build_training_llm()
