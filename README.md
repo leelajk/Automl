@@ -74,3 +74,17 @@ Models: `nvidia/nemotron-3.5-lightning-30b-a3b` (default) and `minimaxai/minimax
 ## Authors
 
 Dharshan Yadav D. K., Leela G. M., Mukilan U., Sudheesh V. Faculty guide: Ms. P. Gomathi. PSG Institute of Technology and Applied Research.
+
+## Archive and citation
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25603536.svg)](https://doi.org/10.5281/zenodo.25603536)
+
+Archived code and files: https://doi.org/10.5281/zenodo.25603536
+
+If you use this work, please cite:
+
+> Dharshan Yadav D. K., Leela G. M., Mukilan U., Sudheesh V. (2026). *Goal Alignment in LLM-Supervised AutoML: code and data*. Zenodo. https://doi.org/10.5281/zenodo.25603536
+
+## License
+
+MIT. See [LICENSE](LICENSE).
